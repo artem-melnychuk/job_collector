@@ -399,6 +399,64 @@ def normalize_salary_usd(salary_text: str) -> str:
     return f"≈{value} USD"
 
 
+# "/hour", "per month", "par an", "annual"...: the pay period a salary
+# string states. "an" counts only after "/" or "par", never as the article.
+_SALARY_PERIOD_PATTERN = re.compile(
+    r"(?:/\s*|\bper\s+|\bpar\s+)(hour|heure|day|jour|week|semaine|month|mois|year|an|annum)s?\b"
+    r"|\b(hourly|daily|weekly|monthly|yearly|annually|annual)\b",
+    re.IGNORECASE,
+)
+_SALARY_PERIOD_WORDS = {
+    "hour": "hour", "heure": "hour", "hourly": "hour",
+    "day": "day", "jour": "day", "daily": "day",
+    "week": "week", "semaine": "week", "weekly": "week",
+    "month": "month", "mois": "month", "monthly": "month",
+    "year": "year", "an": "year", "annum": "year", "yearly": "year", "annually": "year", "annual": "year",
+}
+# Full-time months: 160 hours, 21 working days, 52/12 weeks.
+_MONTHS_PER_SALARY_PERIOD = {"hour": 160.0, "day": 21.0, "week": 52 / 12, "month": 1.0, "year": 1 / 12}
+# Djinni and DOU quote monthly pay and rarely say so.
+MONTHLY_SALARY_SOURCES = frozenset({"Djinni", "DOU"})
+# Without a stated period, a figure this large (in USD) is yearly pay.
+YEARLY_SALARY_MIN_USD = 15_000
+# Under this a monthly figure is an allowance, a stipend or a stray number
+# ("30 EUR/month" meal allowance, "$69,86"), not pay.
+MIN_MONTHLY_PAY_USD = 300
+
+
+def normalize_salary_month_usd(salary_text: str, source: str = "") -> tuple[str, str, str]:
+    """Monthly pay in whole USD (min, max) and its period, from `salary`.
+
+    The period is the one the text states ("/hour", "per year"). Without
+    one, Djinni and DOU pay is monthly; elsewhere a figure of 15,000 USD and
+    up reads as yearly and a smaller one as monthly, and the period gets a
+    "?" ("year?") because it is a guess. Returns ("", "", "") when there is
+    no recognized currency or amount, or the result is under 300 USD a month.
+    Uses the same static _USD_FX_RATES as normalize_salary_usd.
+    """
+    text = str(salary_text or "").strip()
+    currency_match = _SALARY_CURRENCY_PATTERN.search(text)
+    if not currency_match:
+        return "", "", ""
+    rate = _USD_FX_RATES.get(currency_match.group(0).upper().rstrip("."))
+    amounts = [_parse_salary_amount(m) for m in _SALARY_AMOUNT_PATTERN.findall(text)]
+    usd = [amount * rate for amount in amounts if amount] if rate else []
+    if not usd:
+        return "", "", ""
+    period_match = _SALARY_PERIOD_PATTERN.search(text)
+    if period_match:
+        period = _SALARY_PERIOD_WORDS[(period_match.group(1) or period_match.group(2)).casefold()]
+    elif source in MONTHLY_SALARY_SOURCES:
+        period = "month"
+    else:
+        period = "year?" if min(usd) >= YEARLY_SALARY_MIN_USD else "month?"
+    monthly = [value * _MONTHS_PER_SALARY_PERIOD[period.rstrip("?")] for value in usd]
+    low, high = min(monthly), max(monthly)
+    if low < MIN_MONTHLY_PAY_USD:
+        return "", "", ""
+    return str(round(low / 10) * 10), str(round(high / 10) * 10), period
+
+
 def split_city_region(city_region: str, country: str = "") -> tuple[str, str]:
     """Best-effort split of a combined `city_region` string into (city, region).
 

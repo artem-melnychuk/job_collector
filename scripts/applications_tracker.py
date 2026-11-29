@@ -34,8 +34,8 @@ from core.applications import (
     url_key,
     scan_draft_files,
 )
-from core.storage import arrange_workbook_tabs, load_manual_review, load_records
-from scripts.active_near_fit_report import copy_applied_marks, refresh_active_near_fit
+from core.storage import arrange_workbook_tabs, load_manual_review, load_records, workbook_open_message
+from scripts.active_near_fit_report import copy_applied_marks, load_salary_floor, refresh_active_near_fit
 
 DATA_PATH = PROJECT_ROOT / "data" / "processed" / "jobs_clean_v1.xlsx"
 DEFAULT_DRAFTS_DIR = PROJECT_ROOT / "CV" / "drafts"
@@ -136,6 +136,10 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
+    open_message = workbook_open_message(DATA_PATH)
+    if open_message:
+        print(open_message)
+        return 2
     workbook = openpyxl.load_workbook(DATA_PATH)
     copied = copy_applied_marks(workbook)
     if copied:
@@ -151,7 +155,7 @@ def main() -> int:
     write_applications_sheet(DATA_PATH, rows)
 
     workbook = openpyxl.load_workbook(DATA_PATH)
-    to_apply = refresh_active_near_fit(workbook)
+    to_apply = refresh_active_near_fit(workbook, load_salary_floor())
     workbook.save(DATA_PATH)
 
     print(f"Applications logged: {len(rows)}")

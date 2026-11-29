@@ -23,6 +23,7 @@ class CollectorResult:
     found: int = 0
     errors: int = 0
     error_messages: list[str] = field(default_factory=list)
+    seconds: float = 0.0  # wall time of collect(), set by scripts/collector.py
 
 
 class BaseCollector(ABC):

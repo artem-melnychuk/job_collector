@@ -15,6 +15,7 @@ skills_gap_report.py — and keeps only postings that are both near-fit
 from __future__ import annotations
 
 import sys
+from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,14 +26,17 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from core.config import load_configuration
 from core.ids import normalize_url
-from core.storage import arrange_workbook_tabs
+from core.storage import arrange_workbook_tabs, days_since_published, freshness_date
 
 SHEET_NAME = "active_near_fit"
 # `applied` first: the user marks "Да" there after sending; job_id last,
-# needed to carry that mark over to manual_review.
+# needed to carry that mark over to manual_review. `usd_month` and
+# `below_floor` replaced salary_usd_equivalent on 2026-11-01;
+# `days_since_published` added with the freshness sort (T10).
 COLUMNS = (
-    "applied", "decision", "title", "company", "salary", "salary_usd_equivalent", "work_mode",
+    "applied", "decision", "days_since_published", "title", "company", "salary", "usd_month", "below_floor", "work_mode",
     "country", "city_region", "source", "also_on", "seniority_manual", "main_reason", "review_notes", "url",
     "job_id",
 )
@@ -131,7 +135,13 @@ def build_active_near_fit(
             others = [other for other in sources_by_group[group] if other is not row]
             row = {**row, "also_on": ", ".join(sorted({str(other.get("source") or "") for other in others}))}
         collapsed.append(row)
-    collapsed.sort(key=lambda row: (row.get("decision") != "Подходит", row.get("source", "")))
+    # Newest first (date_published, else first seen): a posting loses value
+    # by the day. Undated rows go last; Подходит before Возможно breaks ties.
+    def freshness_key(row: dict[str, str]) -> tuple:
+        fresh = freshness_date(row)
+        return (fresh is None, -fresh.toordinal() if fresh else 0, row.get("decision") != "Подходит", row.get("source", ""))
+
+    collapsed.sort(key=freshness_key)
     return collapsed
 
 
@@ -165,6 +175,26 @@ def copy_applied_marks(workbook) -> int:
     return copied
 
 
+def load_salary_floor(config_dir: Path = PROJECT_ROOT / "config") -> float | None:
+    """The monthly USD floor from settings.yaml (review.salary_floor_usd_month)."""
+    review = load_configuration(config_dir)["settings"].get("review") or {}
+    value = review.get("salary_floor_usd_month")
+    return float(value) if value not in (None, "") else None
+
+
+def usd_month_columns(row: dict[str, str], salary_floor: float | None) -> dict[str, str]:
+    """`usd_month` ("1800–2500") and `below_floor` ("Да" when even the top
+    of the range is under the floor), from the analyzer's salary_usd_month_*."""
+    low = str(row.get("salary_usd_month_min") or "").strip()
+    high = str(row.get("salary_usd_month_max") or "").strip()
+    try:
+        top = float(high)
+    except ValueError:
+        return {"usd_month": "", "below_floor": ""}
+    below = salary_floor is not None and top < salary_floor
+    return {"usd_month": high if low in ("", high) else f"{low}–{high}", "below_floor": "Да" if below else ""}
+
+
 def _write_sheet(workbook, rows: list[dict[str, str]]) -> None:
     if SHEET_NAME in workbook.sheetnames:
         del workbook[SHEET_NAME]
@@ -196,8 +226,11 @@ def _write_sheet(workbook, rows: list[dict[str, str]]) -> None:
         sheet.column_dimensions[column_cells[0].column_letter].width = width
 
 
-def refresh_active_near_fit(workbook) -> list[dict[str, str]]:
-    """Rebuild the sheet in an already-open workbook (the caller saves)."""
+def refresh_active_near_fit(
+    workbook, salary_floor: float | None = None, today: date | None = None,
+) -> list[dict[str, str]]:
+    """Rebuild the sheet in an already-open workbook (the caller saves);
+    rows paid under `salary_floor` (monthly USD) are marked, not dropped."""
     copied = copy_applied_marks(workbook)
     if copied:
         print(f"Copied {copied} 'applied' mark(s) from {SHEET_NAME} to manual_review")
@@ -212,6 +245,10 @@ def refresh_active_near_fit(workbook) -> list[dict[str, str]]:
     application_rows = _sheet_rows(workbook["applications"]) if "applications" in workbook.sheetnames else []
     handled_job_ids, handled_urls = handled_postings(application_rows)
     rows = build_active_near_fit(joined, handled_job_ids, handled_urls)
+    rows = [
+        {**row, **usd_month_columns(row, salary_floor), "days_since_published": days_since_published(row, today)}
+        for row in rows
+    ]
     _write_sheet(workbook, rows)
     arrange_workbook_tabs(workbook)
     return rows
@@ -222,7 +259,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     path = PROJECT_ROOT / "data" / "processed" / "jobs_clean_v1.xlsx"
     workbook = openpyxl.load_workbook(path)
-    rows = refresh_active_near_fit(workbook)
+    rows = refresh_active_near_fit(workbook, load_salary_floor())
     workbook.save(path)
     print(f"Active near-fit postings: {len(rows)}")
     for row in rows:

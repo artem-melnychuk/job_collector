@@ -49,6 +49,16 @@ class JobRecord:
     fit_score: str = ""
     fit_reasoning: str = ""
     duplicate_group: str = ""
+    # Monthly pay in whole USD from `salary`, and its period ("year?" when
+    # guessed); filled by the analyzer pass. Last so the CSV only grows.
+    salary_usd_month_min: str = ""
+    salary_usd_month_max: str = ""
+    salary_period: str = ""
+    # Set by --check-availability: the last completed check, and the first
+    # one that found the posting closed (blank for postings closed before
+    # 2026-11-01).
+    last_checked: str = ""
+    date_closed: str = ""
 
     def to_dict(self) -> dict[str, str]:
         """Return the record in the canonical export schema."""

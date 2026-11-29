@@ -11,11 +11,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from core.analyzer import analyze_record
 from core.cross_dedup import assign_duplicate_groups
-from core.storage import load_records, save_records
+from core.storage import load_records, save_records, workbook_open_message
 
 
 def main() -> int:
     path = PROJECT_ROOT / "data" / "processed" / "jobs_clean_v1.xlsx"
+    open_message = workbook_open_message(path)
+    if open_message:
+        print(open_message)
+        return 2
     records = load_records(path)
     analyzed = [analyze_record(record) for record in records]
     # After per-record analysis: grouping compares records with each other.

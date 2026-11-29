@@ -23,6 +23,9 @@ class SourceStats:
     new: int = 0
     existing: int = 0
     updated: int = 0
+    seconds: float = 0.0
+    # Exclusion rule -> postings it dropped (scripts/collector.py:exclusion_reason).
+    filtered_by: dict[str, int] = field(default_factory=dict)
 
     @property
     def query_count(self) -> int:
@@ -58,8 +61,12 @@ class RunStats:
                     f"New: {stats.new}",
                     f"Existing: {stats.existing}",
                     f"Updated: {stats.updated}",
+                    f"Seconds: {stats.seconds}",
                 ]
             )
+            if stats.filtered_by:
+                reasons = ", ".join(f"{reason} {count}" for reason, count in sorted(stats.filtered_by.items()))
+                lines.append(f"Filtered by rule: {reasons}")
             for key in totals:
                 totals[key] += getattr(stats, key)
 

@@ -4,7 +4,12 @@ import unittest
 
 from openpyxl import Workbook
 
-from scripts.active_near_fit_report import build_active_near_fit, copy_applied_marks, handled_postings
+from scripts.active_near_fit_report import (
+    build_active_near_fit,
+    copy_applied_marks,
+    handled_postings,
+    usd_month_columns,
+)
 
 
 class ActiveNearFitReportTests(unittest.TestCase):
@@ -96,6 +101,21 @@ class ActiveNearFitReportTests(unittest.TestCase):
         self.assertEqual(build_active_near_fit(rows, *handled_postings(applications)), [])
         marked = [{**rows[0], "applied": "Да"}, rows[1]]
         self.assertEqual(build_active_near_fit(marked), [])
+
+    def test_monthly_pay_is_marked_below_the_floor_not_hidden(self) -> None:
+        self.assertEqual(
+            usd_month_columns({"salary_usd_month_min": "1800", "salary_usd_month_max": "2500"}, 2000),
+            {"usd_month": "1800–2500", "below_floor": ""},
+        )
+        self.assertEqual(
+            usd_month_columns({"salary_usd_month_min": "500", "salary_usd_month_max": "1500"}, 2000),
+            {"usd_month": "500–1500", "below_floor": "Да"},
+        )
+        self.assertEqual(
+            usd_month_columns({"salary_usd_month_min": "600", "salary_usd_month_max": "600"}, None),
+            {"usd_month": "600", "below_floor": ""},
+        )
+        self.assertEqual(usd_month_columns({"salary": "competitive"}, 2000), {"usd_month": "", "below_floor": ""})
 
 
 if __name__ == "__main__":

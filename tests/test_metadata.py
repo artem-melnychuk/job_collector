@@ -16,6 +16,7 @@ from core.metadata import (
     is_low_quality_listing,
     is_overqualified,
     matches_context,
+    normalize_salary_month_usd,
     normalize_salary_usd,
     query_matches,
     requires_french,
@@ -361,6 +362,29 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(normalize_salary_usd("80000-95000 EUR/year"), "≈86,400-102,600 USD")
         self.assertEqual(normalize_salary_usd("30 000 – 40 000 грн"), "≈720-960 USD")
         self.assertEqual(normalize_salary_usd("£50,000/year"), "≈63,500 USD")
+
+    def test_normalize_salary_month_usd_uses_the_stated_period(self) -> None:
+        # Real salary strings from the dataset, 2026-11-01.
+        self.assertEqual(normalize_salary_month_usd("$1800–2500/month", "DOU"), ("1800", "2500", "month"))
+        self.assertEqual(normalize_salary_month_usd("15 USD/hour", "Himalayas"), ("2400", "2400", "hour"))
+        self.assertEqual(normalize_salary_month_usd("41900-49300 EUR/year", "Himalayas"), ("3770", "4440", "year"))
+        self.assertEqual(normalize_salary_month_usd("$55,271 - $62,808 per year", "LinkedIn"), ("4610", "5230", "year"))
+
+    def test_normalize_salary_month_usd_guesses_a_missing_period(self) -> None:
+        # Djinni and DOU quote monthly pay without saying so.
+        self.assertEqual(normalize_salary_month_usd("$500", "Djinni"), ("500", "500", "month"))
+        self.assertEqual(normalize_salary_month_usd("25000 грн", "Djinni"), ("600", "600", "month"))
+        # Elsewhere a yearly-sized figure is yearly, a smaller one monthly.
+        self.assertEqual(normalize_salary_month_usd("$107,000- $160,400", "LinkedIn"), ("8920", "13370", "year?"))
+        self.assertEqual(normalize_salary_month_usd("35.000€", "LinkedIn"), ("3150", "3150", "year?"))
+        self.assertEqual(normalize_salary_month_usd("1500 USD", "We Work Remotely"), ("1500", "1500", "month?"))
+
+    def test_normalize_salary_month_usd_drops_amounts_that_are_not_pay(self) -> None:
+        self.assertEqual(normalize_salary_month_usd("30 EUR/month", "We Work Remotely"), ("", "", ""))
+        self.assertEqual(normalize_salary_month_usd("$69,86", "LinkedIn"), ("", "", ""))
+        self.assertEqual(normalize_salary_month_usd("080 USD Per Month", "LinkedIn"), ("", "", ""))
+        self.assertEqual(normalize_salary_month_usd("", "LinkedIn"), ("", "", ""))
+        self.assertEqual(normalize_salary_month_usd("competitive", "LinkedIn"), ("", "", ""))
 
     def test_normalize_salary_usd_reads_european_decimal_comma(self) -> None:
         # Regression (2026-10-05): a posting by Example Italia (name made up)

@@ -91,6 +91,12 @@ python -m venv .venv
 # refresh the apply list and the application log
 .venv\Scripts\python.exe -B scripts\applications_tracker.py
 
+# daily run without LinkedIn: collect (--source http), analyze, recheck, refresh; no LLM calls
+powershell -ExecutionPolicy Bypass -File scripts\run_daily.ps1
+
+# register it once in Windows Task Scheduler: 5 minutes after logon, then hourly, at most one successful run a day
+powershell -ExecutionPolicy Bypass -File scripts\register_daily_task.ps1
+
 # what to study: skill gap + market demand + recommendations
 .venv\Scripts\python.exe -B scripts\skills_gap_report.py
 

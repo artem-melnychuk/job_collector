@@ -7,6 +7,7 @@ import asyncio
 import os
 import re
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,7 @@ from collectors.remoteok import RemoteOkCollector
 from collectors.weworkremotely import WeWorkRemotelyCollector
 from collectors.work_ua import STEALTH_HEADERS, STEALTH_LOCALE, STEALTH_USER_AGENT, WorkUaCollector
 from collectors.robota_ua import RobotaUaCollector
-from core.config import load_configuration, select_queries
+from core.config import load_configuration, select_linkedin_queries, select_queries
 from core.deduplication import deduplicate_records
 from core.logging import RunStats, write_run_log
 from core.metadata import (
@@ -59,7 +60,7 @@ from core.metadata import (
     requires_german,
     requires_onsite_in_disallowed_country,
 )
-from core.storage import load_records, merge_records, save_records
+from core.storage import load_manual_review, load_records, merge_records, save_records, workbook_open_message
 
 
 # Company Careers only pulls from explicitly curated crypto/trading companies
@@ -109,6 +110,11 @@ SOURCE_NAMES = {
     "robota_ua": RobotaUaCollector.source_name,
 }
 
+# --source http: every source in "all" except LinkedIn, for the daily
+# scheduled run (scripts/run_daily.ps1). LinkedIn stays a manual run: its
+# terms forbid automated collection, and the user is fine running it by hand.
+HTTP_SOURCES = ["company_careers", "djinni", "dou", "remoteok", "weworkremotely", "jobicy", "himalayas"]
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -116,12 +122,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--source",
-        choices=["all", "linkedin", "wttj", "company_careers", "djinni", "dou", "remoteok", "weworkremotely",
+        choices=["all", "http", "linkedin", "wttj", "company_careers", "djinni", "dou", "remoteok", "weworkremotely",
                  "jobicy", "himalayas", "work_ua", "robota_ua"],
         # "all" deliberately excludes wttj (see collect_sources) — it stays
         # selectable on its own for anyone who wants to re-check it.
         default="all",
-        help="Source adapter to use (default: all). With --check-availability, recheck only this source's rows.",
+        help=(
+            "Source adapter to use (default: all; http = all but LinkedIn, for the daily scheduled run). "
+            "With --check-availability, recheck only this source's rows."
+        ),
     )
     parser.add_argument(
         "--query",
@@ -143,6 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=50,
         help="Maximum number of saved URLs to recheck (default: 50).",
+    )
+    parser.add_argument(
+        "--recheck-all",
+        action="store_true",
+        help="With --check-availability, also recheck postings already closed or graded «Не подходит».",
     )
     parser.add_argument(
         "--output",
@@ -190,6 +204,14 @@ def resolve_path(path: Path, project_root: Path = PROJECT_ROOT) -> Path:
     return path if path.is_absolute() else project_root / path
 
 
+def processed_workbook_path(settings: dict[str, Any]) -> Path:
+    storage = settings.get("storage", {})
+    return resolve_path(
+        Path(str(storage.get("processed_dir", "data/processed")))
+        / str(storage.get("processed_filename", "jobs_clean_v1.xlsx"))
+    )
+
+
 def default_raw_path() -> Path:
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     return PROJECT_ROOT / "data" / "raw" / f"crypto_jobs_{timestamp}.xlsx"
@@ -228,6 +250,7 @@ async def collect_sources(
     source: str,
     djinni_queries: list[dict[str, str]] | None = None,
     ukrainian_queries: list[dict[str, str]] | None = None,
+    linkedin_queries: list[dict[str, str]] | None = None,
 ):
     """Run the selected adapters in one persistent browser context.
 
@@ -254,11 +277,7 @@ async def collect_sources(
     # but doesn't eliminate it — the same profile got blocked again after a
     # handful more requests in a later run (see collectors/work_ua.py
     # module docstring) — not dependable enough for an unattended run.
-    selected = (
-        ["linkedin", "company_careers", "djinni", "dou", "remoteok", "weworkremotely", "jobicy", "himalayas"]
-        if source == "all"
-        else [source]
-    )
+    selected = ["linkedin", *HTTP_SOURCES] if source == "all" else HTTP_SOURCES if source == "http" else [source]
     results = []
     async with async_playwright() as playwright:
         context = await playwright.chromium.launch_persistent_context(
@@ -269,9 +288,12 @@ async def collect_sources(
         )
         try:
             for name in selected:
+                started = time.monotonic()
                 if name == "linkedin":
                     collector = LinkedInCollector(settings=settings)
-                    results.append(await collector.collect(context, queries, limit))
+                    results.append(
+                        await collector.collect(context, queries if linkedin_queries is None else linkedin_queries, limit)
+                    )
                 elif name == "wttj":
                     collector = WttjCollector(settings=settings)
                     results.append(await collector.collect(context, queries, limit))
@@ -325,15 +347,66 @@ async def collect_sources(
                         settings=settings,
                     )
                     results.append(await collector.collect(context, queries, limit))
+                results[-1].seconds = round(time.monotonic() - started, 1)
         finally:
             await context.close()
     return results
 
 
+def exclusion_reason(
+    record,
+    source: str,
+    queries_by_category: dict[str, list[str]],
+    exclusion: dict[str, Any],
+    context_terms: list[str],
+    context_exempt_categories: set[str],
+) -> str:
+    """The first exclusion rule a collected record fails, or "" to keep it.
+
+    The rule names go into the run log (filtered_by), so how many postings
+    each rule drops per source can be compared across runs.
+    """
+    if source in CONTEXT_FILTERED_SOURCES:
+        # Check against every query in the record's own category, not
+        # just the one query it happened to be searched under: LinkedIn
+        # returns unrelated "similar jobs" alongside real matches, but a
+        # title found under "Strategy Analyst" that actually reads
+        # "Business Analyst" is still a real hit for the same category.
+        candidate_queries = queries_by_category.get(record.job_category) or [record.search_query]
+        if not any(query_matches(candidate, record.title) for candidate in candidate_queries):
+            return "title_off_query"
+    if is_overqualified(record.title, record.full_text, exclusion):
+        return "overqualified"
+    if requires_french(record.title, record.full_text, exclusion):
+        return "french"
+    if requires_german(record.title, record.full_text, exclusion):
+        return "german"
+    if has_disallowed_work_format(record.work_format, exclusion):
+        return "work_format"
+    if requires_onsite_in_disallowed_country(record.work_format, record.country, exclusion):
+        return "onsite_country"
+    if source in CANDIDATE_COUNTRY_SOURCES and candidates_only_from_disallowed_countries(record.city_region, exclusion):
+        return "candidate_countries"
+    if is_low_quality_listing(record.title, record.full_text, exclusion):
+        return "low_quality"
+    needs_context_check = (
+        source in CONTEXT_FILTERED_SOURCES and context_terms and record.job_category not in context_exempt_categories
+    )
+    if needs_context_check and not matches_context(f"{record.title}\n{record.full_text}", context_terms):
+        return "off_context"
+    return ""
+
+
 async def run_collection(args: argparse.Namespace) -> int:
+    run_started = time.monotonic()
     config_dir = resolve_path(args.config_dir)
     configuration = load_configuration(config_dir)
     queries = select_queries(configuration["queries"], args.query)
+    processed_path = processed_workbook_path(configuration["settings"])
+    open_message = workbook_open_message(processed_path)
+    if open_message:
+        print(open_message)
+        return 2
 
     # Djinni uses its own query vocabulary (djinni_categories), not the shared
     # English "queries" list, so it needs its own selection. A --query value
@@ -376,6 +449,7 @@ async def run_collection(args: argparse.Namespace) -> int:
         args.source,
         djinni_queries=djinni_queries,
         ukrainian_queries=ukrainian_queries,
+        linkedin_queries=select_linkedin_queries(queries, configuration["queries"], args.query),
     )
     context_terms = configuration["queries"].get("context_terms", [])
     context_exempt_categories = set(configuration["queries"].get("context_exempt_categories", []))
@@ -385,51 +459,16 @@ async def run_collection(args: argparse.Namespace) -> int:
         queries_by_category.setdefault(item["category"], []).append(item["query"])
     all_records = []
     statistics = RunStats()
+    kept_by_source: dict[str, list] = {}
     for result in results:
-        filtered_out = 0
+        filtered_by: dict[str, int] = {}
         kept = []
         for record in result.records:
-            if result.source in CONTEXT_FILTERED_SOURCES:
-                # Check against every query in the record's own category, not
-                # just the one query it happened to be searched under: LinkedIn
-                # returns unrelated "similar jobs" alongside real matches, but a
-                # title found under "Strategy Analyst" that actually reads
-                # "Business Analyst" is still a real hit for the same category.
-                candidate_queries = queries_by_category.get(record.job_category) or [record.search_query]
-                if not any(query_matches(candidate, record.title) for candidate in candidate_queries):
-                    filtered_out += 1
-                    continue
-            if is_overqualified(record.title, record.full_text, exclusion):
-                filtered_out += 1
-                continue
-            if requires_french(record.title, record.full_text, exclusion):
-                filtered_out += 1
-                continue
-            if requires_german(record.title, record.full_text, exclusion):
-                filtered_out += 1
-                continue
-            if has_disallowed_work_format(record.work_format, exclusion):
-                filtered_out += 1
-                continue
-            if requires_onsite_in_disallowed_country(record.work_format, record.country, exclusion):
-                filtered_out += 1
-                continue
-            if (
-                result.source in CANDIDATE_COUNTRY_SOURCES
-                and candidates_only_from_disallowed_countries(record.city_region, exclusion)
-            ):
-                filtered_out += 1
-                continue
-            if is_low_quality_listing(record.title, record.full_text, exclusion):
-                filtered_out += 1
-                continue
-            needs_context_check = (
-                result.source in CONTEXT_FILTERED_SOURCES
-                and context_terms
-                and record.job_category not in context_exempt_categories
+            reason = exclusion_reason(
+                record, result.source, queries_by_category, exclusion, context_terms, context_exempt_categories
             )
-            if needs_context_check and not matches_context(f"{record.title}\n{record.full_text}", context_terms):
-                filtered_out += 1
+            if reason:
+                filtered_by[reason] = filtered_by.get(reason, 0) + 1
                 continue
             kept.append(record)
         result.records = kept
@@ -439,19 +478,39 @@ async def run_collection(args: argparse.Namespace) -> int:
         source_stats.found = result.found
         source_stats.unique = len(unique_source.records)
         source_stats.duplicates = unique_source.duplicates
-        source_stats.filtered_out = filtered_out
+        source_stats.filtered_out = sum(filtered_by.values())
+        source_stats.filtered_by = filtered_by
         source_stats.errors = result.errors
+        source_stats.seconds = result.seconds
+        kept_by_source[result.source] = unique_source.records
         all_records.extend(unique_source.records)
     unique_result = deduplicate_records(all_records)
     raw_path = resolve_path(args.output) if args.output else default_raw_path()
-    processed_path = resolve_path(
-        Path(str(settings.get("storage", {}).get("processed_dir", "data/processed")))
-        / str(settings.get("storage", {}).get("processed_filename", "jobs_clean_v1.xlsx"))
-    )
+    logs_dir = resolve_path(Path(str(settings.get("storage", {}).get("logs_dir", "logs"))))
     existing = load_records(processed_path)
     merged, merge_counts = merge_records(existing, unique_result.records)
     raw_path, raw_csv_path = save_records(unique_result.records, raw_path, workbook_kind="raw")
-    save_records(merged, processed_path, workbook_kind="processed")
+    try:
+        save_records(merged, processed_path, workbook_kind="processed")
+    except PermissionError as error:
+        # Excel opened the workbook while the sources were being collected.
+        message = (
+            f"Could not save {processed_path} ({error}). Close Excel and run the collection again; "
+            f"this run's postings are in {raw_path}."
+        )
+        print(message)
+        write_run_log(
+            logs_dir,
+            "collect",
+            {
+                "source_arg": args.source,
+                "sources": statistics.to_dict(),
+                "raw_path": str(raw_path),
+                "processed_path": str(processed_path),
+                "errors": [message],
+            },
+        )
+        return 2
 
     if len(results) == 1:
         source_stats = statistics.for_source(results[0].source)
@@ -460,11 +519,20 @@ async def run_collection(args: argparse.Namespace) -> int:
         source_stats.updated = merge_counts["updated"]
     else:
         # Merge counts are collection-wide; keep them visible in the report.
+        # New postings are also counted per source (job_ids include the
+        # source, so a new id belongs to exactly one source).
+        existing_ids = {record.job_id for record in existing}
+        for source_name, kept_records in kept_by_source.items():
+            statistics.for_source(source_name).new = sum(
+                1 for record in kept_records if record.job_id not in existing_ids
+            )
         total_stats = statistics.for_source("All sources")
         total_stats.new = merge_counts["new"]
         total_stats.existing = merge_counts["existing"]
         total_stats.updated = merge_counts["updated"]
+    run_seconds = round(time.monotonic() - run_started, 1)
     statistics.print_report()
+    print(f"Run seconds: {run_seconds}")
     print(f"Raw XLSX: {raw_path}")
     print(f"Raw CSV: {raw_csv_path}")
     print(f"Processed XLSX: {processed_path}")
@@ -474,12 +542,12 @@ async def run_collection(args: argparse.Namespace) -> int:
         for message in error_messages:
             print(f"- {message}")
 
-    logs_dir = resolve_path(Path(str(settings.get("storage", {}).get("logs_dir", "logs"))))
     log_path = write_run_log(
         logs_dir,
         "collect",
         {
             "source_arg": args.source,
+            "seconds": run_seconds,
             "sources": statistics.to_dict(),
             "merge_counts": merge_counts,
             "raw_path": str(raw_path),
@@ -527,11 +595,45 @@ def keep_known_closed(previous: str, current: str) -> str:
     return current
 
 
-def select_records_to_check(records: list, source: str, limit: int) -> list:
-    """The saved records an availability check covers: all of them, or only
-    one source's (--source), capped at --check-limit."""
-    if source != "all":
+def apply_check_result(record, status: str, checked_at: str) -> None:
+    """Store one completed availability check on the record: the status (a
+    known closed stays closed), when it was checked, and the first check that
+    found the posting closed, so posting lifetimes can be measured."""
+    record.availability_status = keep_known_closed(record.availability_status, status)
+    record.last_checked = checked_at
+    if record.availability_status == "closed" and not record.date_closed:
+        record.date_closed = checked_at
+
+
+def select_records_to_check(
+    records: list,
+    source: str,
+    limit: int,
+    *,
+    rejected_ids: set[str] | frozenset[str] = frozenset(),
+    recheck_all: bool = False,
+) -> list:
+    """The saved records an availability check covers, newest first and
+    capped at --check-limit: all sources, or one (--source).
+
+    Postings already known closed are skipped (a closed posting does not
+    reopen, see keep_known_closed), and so are postings graded "Не подходит"
+    (rejected_ids), whose status nothing reads; --recheck-all checks them
+    too. Until 2026-11-01 this took the first --check-limit rows in file
+    order: with the default 50, the oldest rows, mostly closed already.
+    """
+    if source == "http":
+        names = {SOURCE_NAMES[name] for name in HTTP_SOURCES}
+        records = [record for record in records if record.source in names]
+    elif source != "all":
         records = [record for record in records if record.source == SOURCE_NAMES[source]]
+    if not recheck_all:
+        records = [
+            record
+            for record in records
+            if str(record.availability_status or "").strip() != "closed" and record.job_id not in rejected_ids
+        ]
+    records = sorted(records, key=lambda record: str(record.date_collected or ""), reverse=True)
     return records[:limit]
 
 
@@ -550,6 +652,10 @@ def detect_generic_availability(http_status: int | None, body_text: str) -> str:
         # "active" drafts already closed when trying to apply.
         "the job ad is no longer active",
         "ця вакансія зараз неактивна",
+        # DOU does the same: a closed posting stays at HTTP 200 and its <h1>
+        # ends with this suffix (seen 2026-11-01 on WhiteBIT 372177; the
+        # page is Ukrainian even for an en-US browser).
+        "(вакансія неактивна)",
     )
     if http_status in {404, 410} or any(marker in lowered for marker in closed_markers):
         return "closed"
@@ -592,17 +698,29 @@ def ats_job_is_present(record_url: str, ats: str, jobs: list[dict[str, Any]]) ->
 
 async def run_availability_check(args: argparse.Namespace) -> int:
     """Recheck saved URLs and persist the latest availability status."""
+    run_started = time.monotonic()
     config_dir = resolve_path(args.config_dir)
     configuration = load_configuration(config_dir)
     settings = configuration["settings"]
-    processed_path = resolve_path(
-        Path(str(settings.get("storage", {}).get("processed_dir", "data/processed")))
-        / str(settings.get("storage", {}).get("processed_filename", "jobs_clean_v1.xlsx"))
-    )
+    processed_path = processed_workbook_path(settings)
+    open_message = workbook_open_message(processed_path)
+    if open_message:
+        print(open_message)
+        return 2
+    logs_dir = resolve_path(Path(str(settings.get("storage", {}).get("logs_dir", "logs"))))
     records = load_records(processed_path)
     for record in records:
         backfill_saved_metadata(record)
-    records_to_check = select_records_to_check(records, args.source, args.check_limit)
+    rejected_ids = {
+        job_id
+        for job_id, row in load_manual_review(processed_path).items()
+        if str(row.get("decision") or "").strip() == "Не подходит"
+    }
+    records_to_check = select_records_to_check(
+        records, args.source, args.check_limit, rejected_ids=rejected_ids, recheck_all=args.recheck_all
+    )
+    if not args.recheck_all:
+        print(f"Postings to check: {len(records_to_check)} (closed and «Не подходит» skipped; --recheck-all includes them)")
     profile_dir = resolve_path(
         args.profile_dir
         or Path(str(settings.get("browser", {}).get("profile_dir", ".browser_profile")))
@@ -697,9 +815,8 @@ async def run_availability_check(args: argparse.Namespace) -> int:
                             status = detect_wttj_availability(page.url, body_text)
                         else:
                             status = detect_generic_availability(response.status if response else None, body_text)
-                    status = keep_known_closed(record.availability_status, status)
-                    record.availability_status = status
-                    counts[status] += 1
+                    apply_check_result(record, status, datetime.now().astimezone().isoformat(timespec="seconds"))
+                    counts[record.availability_status] += 1
                 except Exception as error:
                     errors += 1
                     record.availability_status = keep_known_closed(record.availability_status, "unknown")
@@ -709,7 +826,17 @@ async def run_availability_check(args: argparse.Namespace) -> int:
             await page.close()
             await context.close()
 
-    save_records(records, processed_path, workbook_kind="processed")
+    try:
+        save_records(records, processed_path, workbook_kind="processed")
+    except PermissionError as error:
+        message = f"Could not save {processed_path} ({error}). Close Excel and run the check again."
+        print(message)
+        write_run_log(
+            logs_dir,
+            "check_availability",
+            {"checked": len(records_to_check), "processed_path": str(processed_path), "errors": [message]},
+        )
+        return 2
     print(f"Checked URLs: {len(records_to_check)}")
     print(f"Active: {counts['active']}")
     print(f"Closed: {counts['closed']}")
@@ -717,11 +844,11 @@ async def run_availability_check(args: argparse.Namespace) -> int:
     print(f"Errors: {errors}")
     print(f"Processed XLSX: {processed_path}")
 
-    logs_dir = resolve_path(Path(str(settings.get("storage", {}).get("logs_dir", "logs"))))
     log_path = write_run_log(
         logs_dir,
         "check_availability",
         {
+            "seconds": round(time.monotonic() - run_started, 1),
             "checked": len(records_to_check),
             "active": counts["active"],
             "closed": counts["closed"],
@@ -783,6 +910,10 @@ def main() -> int:
         elif args.source in ("work_ua", "robota_ua"):
             ukrainian_config = {"categories": configuration["queries"].get("ukrainian_categories", {})}
             queries = select_queries(ukrainian_config, args.query)
+        elif args.source == "linkedin":
+            queries = select_linkedin_queries(
+                select_queries(configuration["queries"], args.query), configuration["queries"], args.query
+            )
         else:
             queries = select_queries(configuration["queries"], args.query)
     except (FileNotFoundError, ValueError) as error:

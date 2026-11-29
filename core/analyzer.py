@@ -9,6 +9,7 @@ from core.metadata import (
     MAX_EXPERIENCE_YEARS,
     YEARS_NUMBER,
     is_company_age,
+    normalize_salary_month_usd,
     normalize_salary_usd,
     split_city_region,
     years_to_number,
@@ -237,6 +238,7 @@ def analyze_record(record: JobRecord) -> JobRecord:
     skills = extract_skills(record)
     required, preferred = split_required_preferred(skills, record)
     city, region = split_city_region(record.city_region, record.country)
+    salary_min, salary_max, salary_period = normalize_salary_month_usd(record.salary, record.source)
     return replace(
         record,
         role_family=family,
@@ -250,5 +252,8 @@ def analyze_record(record: JobRecord) -> JobRecord:
         city=city,
         region=region,
         salary_usd_equivalent=normalize_salary_usd(record.salary),
+        salary_usd_month_min=salary_min,
+        salary_usd_month_max=salary_max,
+        salary_period=salary_period,
         analysis_note="Rule-based first pass; review before using for decisions.",
     )

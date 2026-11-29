@@ -28,6 +28,13 @@ browser:
   locale: "en-US"
   manual_login_timeout_seconds: 180
 
+# active_near_fit marks a posting "below_floor" when even the top of its
+# monthly pay (USD, from the analyzer's salary_usd_month_max) is under this;
+# nothing is hidden. Private value: scripts/sync_public_repo.py blanks it in
+# the public copy.
+review:
+  salary_floor_usd_month: null  # your own monthly floor in USD; null = no below_floor marks
+
 sources:
   wttj:
     # Публичная тематическая страница, использовавшаяся рабочим legacy-collector.

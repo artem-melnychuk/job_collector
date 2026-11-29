@@ -64,6 +64,17 @@ categories:
     - "Research Analyst"
     - "Quant Research Assistant"
 
+# LinkedIn searches only these categories of the list above (added
+# 2026-11-01); the other sources still use all of them. LinkedIn splits
+# --limit evenly across its queries, so with all 49 queries and --limit 50
+# each query got a single link, "Data Analyst" included. The 34 queries of
+# the crypto/trading/market_data/risk/fraud/quant categories had found 25
+# postings in total across all sources, 2 of them near-fit. An explicit
+# --query is still searched as given.
+linkedin_categories:
+  - "data"
+  - "web_analytics"
+
 # Djinni.co (Ukraine's largest IT job board) primary_keyword filter values.
 # NOT the same vocabulary as the English "queries" above — Djinni's own
 # category taxonomy, in English UI labels even though postings are in

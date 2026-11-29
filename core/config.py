@@ -49,3 +49,19 @@ def select_queries(query_config: dict[str, Any], requested: str | None) -> list[
     if requested is not None and not selected:
         raise ValueError(f"Query is not configured: {requested}")
     return selected
+
+
+def select_linkedin_queries(
+    queries: list[dict[str, str]], query_config: dict[str, Any], requested: str | None
+) -> list[dict[str, str]]:
+    """Narrow the shared queries to job_queries.yaml's linkedin_categories.
+
+    LinkedIn splits --limit evenly across its queries, so every extra query
+    takes links from the productive ones. An explicit --query is searched as
+    given, and a config without the key keeps every category.
+    """
+    categories = query_config.get("linkedin_categories")
+    if requested is not None or not categories:
+        return queries
+    wanted = {str(category) for category in categories}
+    return [item for item in queries if item["category"] in wanted]

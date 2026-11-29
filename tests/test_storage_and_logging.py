@@ -5,6 +5,7 @@ import shutil
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
@@ -19,11 +20,15 @@ from core.storage import (
     load_records,
     merge_records,
     save_records,
+    workbook_lock_path,
+    workbook_open_message,
 )
 from scripts.collector import (
     ats_job_is_present,
     backfill_saved_metadata,
     detect_generic_availability,
+    apply_check_result,
+    exclusion_reason,
     keep_known_closed,
     parse_ats_board,
     select_records_to_check,
@@ -61,6 +66,32 @@ class StorageTests(unittest.TestCase):
             self.assertNotIn("jobs_view", names)
             self.assertNotIn("jobs_text", names)
             self.assertIn("skills_gap", names)  # other scripts' sheets survive
+        finally:
+            path.unlink(missing_ok=True)
+            path.with_suffix(".csv").unlink(missing_ok=True)
+
+    def test_workbook_open_message_reports_excel_owner_file(self) -> None:
+        path = Path("data/raw/_test_lock_run.xlsx")
+        lock = workbook_lock_path(path)
+        self.assertEqual(lock.name, "~$_test_lock_run.xlsx")
+        try:
+            self.assertIsNone(workbook_open_message(path))
+            lock.write_text("", encoding="utf-8")
+            message = workbook_open_message(path)
+            self.assertIn("open in Excel", message)
+            self.assertIn(str(lock), message)
+        finally:
+            lock.unlink(missing_ok=True)
+
+    def test_save_records_leaves_csv_alone_when_workbook_save_fails(self) -> None:
+        # The workbook is written before the CSV, so a workbook open in Excel
+        # does not leave a CSV that is newer than the workbook.
+        path = Path("data/raw/_test_locked_save.xlsx")
+        try:
+            with mock.patch("core.storage.pd.ExcelWriter", side_effect=PermissionError("locked")):
+                with self.assertRaises(PermissionError):
+                    save_records([make_record()], path)
+            self.assertFalse(path.with_suffix(".csv").exists())
         finally:
             path.unlink(missing_ok=True)
             path.with_suffix(".csv").unlink(missing_ok=True)
@@ -389,6 +420,16 @@ class LoggingTests(unittest.TestCase):
         self.assertEqual(as_dict["LinkedIn"]["found"], 3)
         self.assertEqual(as_dict["Djinni"]["found"], 1)
 
+    def test_report_and_log_carry_seconds_and_filter_reasons(self) -> None:
+        stats = RunStats()
+        source = stats.for_source("LinkedIn")
+        source.seconds = 12.5
+        source.filtered_by = {"overqualified": 2, "title_off_query": 5}
+        report = "\n".join(stats.report_lines())
+        self.assertIn("Seconds: 12.5", report)
+        self.assertIn("Filtered by rule: overqualified 2, title_off_query 5", report)
+        self.assertEqual(stats.to_dict()["LinkedIn"]["filtered_by"], {"overqualified": 2, "title_off_query": 5})
+
 
 class RunLogTests(unittest.TestCase):
     def test_write_run_log_appends_a_json_line_and_creates_the_directory(self) -> None:
@@ -455,12 +496,66 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(len(select_records_to_check(records, "himalayas", 1)), 1)
         self.assertEqual([r.source for r in select_records_to_check(records, "weworkremotely", 50)], ["We Work Remotely"])
         self.assertEqual(len(select_records_to_check(records, "all", 3)), 3)
+        # "http" is the daily scheduled run: every source but LinkedIn.
+        self.assertEqual(
+            [r.source for r in select_records_to_check(records, "http", 50)],
+            ["Himalayas", "We Work Remotely", "Himalayas"],
+        )
+
+    def test_check_result_records_when_a_posting_was_first_found_closed(self) -> None:
+        record = make_record(availability_status="active")
+        apply_check_result(record, "active", "2026-11-01T10:00:00+01:00")
+        self.assertEqual((record.last_checked, record.date_closed), ("2026-11-01T10:00:00+01:00", ""))
+        apply_check_result(record, "closed", "2026-11-03T10:00:00+01:00")
+        self.assertEqual(record.date_closed, "2026-11-03T10:00:00+01:00")
+        # Later checks move last_checked but keep the first closed date, and
+        # an inconclusive one does not reopen the posting.
+        apply_check_result(record, "unknown", "2026-11-05T10:00:00+01:00")
+        self.assertEqual(record.availability_status, "closed")
+        self.assertEqual(record.last_checked, "2026-11-05T10:00:00+01:00")
+        self.assertEqual(record.date_closed, "2026-11-03T10:00:00+01:00")
+
+    def test_exclusion_reason_names_the_first_rule_a_record_fails(self) -> None:
+        exclusion = {"title_markers": ["senior"], "low_quality_phrases": ["no experience needed"]}
+        queries = {"data": ["Data Analyst"]}
+        def reason(**overrides: str) -> str:
+            record = make_record(job_category="data", search_query="Data Analyst", **overrides)
+            return exclusion_reason(record, overrides.get("source", "LinkedIn"), queries, exclusion, [], {"data"})
+        self.assertEqual(reason(title="Data Analyst"), "")
+        self.assertEqual(reason(title="Sales Manager"), "title_off_query")
+        self.assertEqual(reason(title="Senior Data Analyst"), "overqualified")
+        self.assertEqual(reason(title="Data Analyst", full_text="No experience needed!"), "low_quality")
+        # The title check applies only to the broad-search sources.
+        self.assertEqual(reason(title="Sales Manager", source="Djinni"), "")
+
+    def test_select_records_to_check_skips_closed_and_rejected_newest_first(self) -> None:
+        # Regression: the check used to take the first --check-limit rows in
+        # file order, i.e. the oldest postings, most of them already closed.
+        records = [
+            make_record(job_id="old", date_collected="2026-09-01"),
+            make_record(job_id="closed", date_collected="2026-10-30", availability_status="closed"),
+            make_record(job_id="rejected", date_collected="2026-10-31"),
+            make_record(job_id="new", date_collected="2026-11-01"),
+        ]
+        selected = select_records_to_check(records, "all", 50, rejected_ids={"rejected"})
+        self.assertEqual([record.job_id for record in selected], ["new", "old"])
+        newest = select_records_to_check(records, "all", 1, rejected_ids={"rejected"})
+        self.assertEqual([record.job_id for record in newest], ["new"])
+        everything = select_records_to_check(records, "all", 50, rejected_ids={"rejected"}, recheck_all=True)
+        self.assertEqual(len(everything), 4)
 
     def test_generic_availability_detects_closed_djinni_banner(self) -> None:
         # Regression: Djinni returns HTTP 200 for a closed posting, only the
         # banner text says so. Both UI languages seen live on 2026-09-30.
         self.assertEqual(detect_generic_availability(200, "Data Analyst\n  The job ad is no longer active\n"), "closed")
         self.assertEqual(detect_generic_availability(200, "Data Analyst\n  Ця вакансія зараз неактивна.\n"), "closed")
+
+    def test_generic_availability_detects_closed_dou_title(self) -> None:
+        # Regression: DOU returns HTTP 200 for a closed posting and only
+        # appends a suffix to the title (live page, 2026-11-01).
+        body = "5 жовтня 2026\nMiddle Financial BI Analyst (Office/Relocation to EU) (вакансія неактивна)\nза кордоном"
+        self.assertEqual(detect_generic_availability(200, body), "closed")
+        self.assertEqual(detect_generic_availability(200, "Data Analyst\nвакансія для аналітика"), "active")
 
     def test_ats_reference_and_job_matching(self) -> None:
         self.assertEqual(parse_ats_board("ATS: Greenhouse; board: coinbase"), ("greenhouse", "coinbase"))

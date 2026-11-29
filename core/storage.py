@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -28,6 +29,7 @@ MANUAL_REVIEW_COLUMNS = (
     "job_id",
     "title",
     "company",
+    "days_since_published",
     "source",
     "city_region",
     "country",
@@ -149,9 +151,35 @@ def load_manual_review(output_path: Path) -> dict[str, dict[str, object]]:
     return result
 
 
+def freshness_date(values: dict[str, object]) -> date | None:
+    """The date a posting is "fresh" from: `date_published`, or the first
+    time it was seen (`date_collected`) when the source gives no date."""
+    return parse_date(values.get("date_published")) or parse_date(values.get("date_collected"))
+
+
+def days_since_published(values: dict[str, object], today: date | None = None) -> str:
+    """Whole days from `date_published` to `today` ("" when the date is
+    unknown; a date after today, a time-zone artifact, counts as 0)."""
+    published = parse_date(values.get("date_published"))
+    if published is None:
+        return ""
+    return str(max(((today or date.today()) - published).days, 0))
+
+
+def _manual_review_sort_key(row: dict[str, object]) -> tuple:
+    """Active postings nobody has graded yet come first, newest first; the
+    rest keep their previous order (Python's sort is stable)."""
+    waiting = row.get("availability_status") == "active" and not str(row.get("decision") or "").strip()
+    if not waiting:
+        return (1, 0)
+    fresh = row.get("_fresh")
+    return (0, -fresh.toordinal() if fresh else 1)
+
+
 def _manual_review_dataframe(
     records: Iterable[JobRecord],
     existing: dict[str, dict[str, object]],
+    today: date | None = None,
 ) -> pd.DataFrame:
     rows = []
     for record in records:
@@ -163,12 +191,18 @@ def _manual_review_dataframe(
             if column not in MANUAL_INPUT_COLUMNS
         }
         row.update({column: previous.get(column, "") for column in MANUAL_INPUT_COLUMNS})
+        row["days_since_published"] = days_since_published(values, today)
+        # Sort-only helpers, not columns of the sheet.
+        row["availability_status"] = str(values.get("availability_status") or "").strip()
+        row["_fresh"] = freshness_date(values)
         rows.append(row)
     # Copies of one job (core/cross_dedup.py) share the grade given to any of
     # them; "applied" and the notes themselves are not copied.
     inherit_group_decisions(rows, INHERITED_REVIEW_COLUMNS)
     for row in rows:
         row["personal_fit"] = compute_personal_fit(row.get("decision", ""), row.get("main_reason", ""))
+    # T10: what still needs a grade, and can still be applied to, on top.
+    rows.sort(key=_manual_review_sort_key)
     return pd.DataFrame(rows, columns=MANUAL_REVIEW_COLUMNS)
 
 
@@ -257,13 +291,40 @@ def arrange_workbook_tabs(book) -> None:
     visible[0].sheet_view.tabSelected = True
 
 
+def workbook_lock_path(path: Path) -> Path:
+    """The owner file Excel keeps next to a workbook while it is open."""
+    path = Path(path)
+    return path.parent / f"~${path.name}"
+
+
+def workbook_open_message(path: Path) -> str | None:
+    """Why the workbook can't be written now, or None when it is free.
+
+    Saving while Excel has the workbook open fails with PermissionError, and
+    the collector used to hit that only at the very end of a run, after
+    minutes of network requests. Excel deletes its owner file on close; one
+    left behind by a crash blocks runs until it is deleted.
+    """
+    lock = workbook_lock_path(path)
+    if not lock.exists():
+        return None
+    return (
+        f"{Path(path).name} is open in Excel ({lock.name} exists): close it and run again. "
+        f"If Excel is already closed, delete {lock}."
+    )
+
+
 def save_records(
     records: Iterable[JobRecord],
     output_path: Path,
     *,
     workbook_kind: str = "processed",
 ) -> tuple[Path, Path]:
-    """Save records as a canonical UTF-8-BOM CSV and a structured XLSX workbook."""
+    """Save records as a canonical UTF-8-BOM CSV and a structured XLSX workbook.
+
+    The workbook is written first: when it fails (open in Excel), the CSV
+    is left as it was instead of running ahead of the workbook.
+    """
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     csv_path = output_path.with_suffix(".csv")
@@ -271,7 +332,6 @@ def save_records(
     dataframe = records_to_dataframe(records)
     existing_manual = load_manual_review(output_path)
 
-    dataframe.to_csv(csv_path, index=False, encoding="utf-8-sig")
     # Append + replace-existing-sheets mode (only possible when the file
     # already exists) preserves sheets this function never touches, e.g.
     # skills_gap_report.py's "skills_gap" sheet. The default write mode
@@ -293,6 +353,7 @@ def save_records(
             _style_manual_review_sheet(writer.book["manual_review"])
             arrange_workbook_tabs(writer.book)
 
+    dataframe.to_csv(csv_path, index=False, encoding="utf-8-sig")
     return output_path, csv_path
 
 
@@ -343,6 +404,12 @@ ANALYSIS_FIELDS = (
     "fit_score",
     "fit_reasoning",
     "duplicate_group",
+    "salary_usd_month_min",
+    "salary_usd_month_max",
+    "salary_period",
+    # Not analysis, but a re-collect knows them no better: kept like the rest.
+    "last_checked",
+    "date_closed",
 )
 
 
