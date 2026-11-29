@@ -36,13 +36,20 @@ from collectors.wttj import (
 )
 from collectors.base import get_with_retry
 from collectors.djinni import DjinniCollector
-from collectors.dou import DouCollector
-from collectors.himalayas import CompanyListing, HimalayasCollector, company_slug_from_url, fetch_company_job_urls
+from collectors.dou import DouCollector, format_salary as format_dou_salary, split_trailing_salary
+from collectors.himalayas import (
+    CompanyListing,
+    HimalayasCollector,
+    company_slug_from_url,
+    fetch_company_job_urls,
+    refresh_eligible_countries,
+)
 from collectors.jobicy import JobicyCollector
 from collectors.remoteok import RemoteOkCollector
 from collectors.weworkremotely import WeWorkRemotelyCollector
 from collectors.work_ua import STEALTH_HEADERS, STEALTH_LOCALE, STEALTH_USER_AGENT, WorkUaCollector
 from collectors.robota_ua import RobotaUaCollector
+from core.analyzer import move_saved_eligible_countries
 from core.config import load_configuration, select_linkedin_queries, select_queries
 from core.deduplication import deduplicate_records
 from core.logging import RunStats, write_run_log
@@ -88,12 +95,6 @@ from core.storage import load_manual_review, load_records, merge_records, save_r
 # their titles are Ukrainian/Russian, so the English query_matches title
 # check would wrongly reject legitimate results.
 CONTEXT_FILTERED_SOURCES = {"LinkedIn", "Welcome to the Jungle"}
-
-# Sources whose city_region lists the countries candidates may live in, not
-# the job's own location. Djinni reads it off the detail page (collectors/
-# djinni.py); elsewhere city_region is the office or job location, where a
-# bare "Ukraine" says nothing about who may apply.
-CANDIDATE_COUNTRY_SOURCES = {"Djinni"}
 
 # --source value -> the source name saved on records.
 SOURCE_NAMES = {
@@ -385,7 +386,10 @@ def exclusion_reason(
         return "work_format"
     if requires_onsite_in_disallowed_country(record.work_format, record.country, exclusion):
         return "onsite_country"
-    if source in CANDIDATE_COUNTRY_SOURCES and candidates_only_from_disallowed_countries(record.city_region, exclusion):
+    # eligible_countries lists where candidates may live (Djinni, Himalayas;
+    # T7). city_region is the job's own place, where a bare "Ukraine" says
+    # nothing about who may apply, so it is not read here.
+    if candidates_only_from_disallowed_countries(record.eligible_countries, exclusion):
         return "candidate_countries"
     if is_low_quality_listing(record.title, record.full_text, exclusion):
         return "low_quality"
@@ -569,6 +573,10 @@ STRUCTURED_SALARY_SOURCES = {"Jobicy", "Himalayas"}
 def backfill_saved_metadata(record) -> None:
     """Fill gaps in an already-saved record before an availability check:
     location/country, work format and salary inferred from its own text."""
+    # T7: candidate countries saved in city_region move to their own field
+    # first, so the Himalayas refresh and the country guess below see it.
+    moved = move_saved_eligible_countries(record)
+    record.city_region, record.eligible_countries = moved.city_region, moved.eligible_countries
     if record.source == "Welcome to the Jungle":
         location, country = normalize_saved_location(record.city_region)
         if location:
@@ -581,6 +589,13 @@ def backfill_saved_metadata(record) -> None:
     if inferred_work_format != "Unknown" and record.work_format in {"", "Unknown", None}:
         record.work_format = inferred_work_format
         record.source_work_format = inferred_work_format
+    if record.source == "DOU" and not record.salary:
+        # T13: rows saved before "від $X"/"до $X" was recognized in the feed
+        # title keep the salary at the end of `company`; move it back.
+        company, salary = split_trailing_salary(record.company)
+        if salary:
+            record.company = company
+            record.salary = format_dou_salary(salary)
     if not record.salary and record.source not in STRUCTURED_SALARY_SOURCES:
         record.salary = extract_salary({}, record.full_text)
 
@@ -741,6 +756,7 @@ async def run_availability_check(args: argparse.Namespace) -> int:
     }
     himalayas_cache: dict[str, CompanyListing] = {}
     himalayas_rate_limited = False
+    countries_refreshed = 0
 
     profile_dir.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as playwright:
@@ -805,6 +821,10 @@ async def run_availability_check(args: argparse.Namespace) -> int:
                                     himalayas_rate_limited = True
                                     print("Himalayas answered HTTP 429; other Himalayas companies are skipped this run")
                             status = himalayas_cache[slug].status_of(record.url)
+                            # T7b: the same listing carries each posting's
+                            # current locationRestrictions.
+                            if refresh_eligible_countries(record, himalayas_cache[slug]):
+                                countries_refreshed += 1
                     else:
                         response = await page.goto(record.url, wait_until="domcontentloaded", timeout=timeout_ms)
                         await page.wait_for_timeout(delay_ms)
@@ -841,6 +861,7 @@ async def run_availability_check(args: argparse.Namespace) -> int:
     print(f"Active: {counts['active']}")
     print(f"Closed: {counts['closed']}")
     print(f"Unknown: {counts['unknown']}")
+    print(f"Himalayas candidate countries refreshed: {countries_refreshed}")
     print(f"Errors: {errors}")
     print(f"Processed XLSX: {processed_path}")
 

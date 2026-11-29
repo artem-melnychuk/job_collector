@@ -25,6 +25,9 @@ Two postings are the same job when all three hold:
   location at all does not match one that names a place: blank means
   unknown, not "anywhere", and a wrong merge (a real job hidden from the
   to-do list) costs more than a missed one (a duplicate row stays visible).
+  Candidate countries (`eligible_countries`, Djinni and Himalayas) count as
+  location here: until T7 (2026-11-29) they were stored in city_region, and
+  for a remote posting they are the only place it names.
 
 Clustering is greedy and conservative: a posting joins a group only if it
 matches every member, so a vague posting cannot chain two incompatible
@@ -75,7 +78,7 @@ def normalize_title(title: str) -> str:
 
 
 def location_tokens(record: JobRecord) -> set[str]:
-    text = f"{record.city_region} {record.country}".casefold()
+    text = f"{record.city_region} {record.country} {record.eligible_countries}".casefold()
     return {token for token in re.findall(r"[^\W\d_]{3,}", text) if token not in REGION_WORDS}
 
 
@@ -94,7 +97,9 @@ class _Prepared:
         self.company = normalize_company(record.company)
         self.title = normalize_title(record.title)
         self.places = location_tokens(record)
-        self.blank_location = not (str(record.city_region or "").strip() or str(record.country or "").strip())
+        self.blank_location = not any(
+            str(value or "").strip() for value in (record.city_region, record.country, record.eligible_countries)
+        )
 
 
 def _same_posting(a: _Prepared, b: _Prepared) -> bool:

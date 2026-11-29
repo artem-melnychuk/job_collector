@@ -37,9 +37,9 @@ the user actually reads when deciding where to apply.
 The same detail page also says where candidates may live ("Countries where
 we consider candidates": "Ukraine", "Countries of Europe or Ukraine"), which
 the RSS feed lacks. ``fetch_detail_fields`` reads it from that one request
-into ``city_region``, the same use Himalayas makes of the field for its
-eligible countries, so ``scripts/collector.py`` can drop postings open only
-to candidates in Ukraine (checked 2026-11-01).
+into ``eligible_countries`` (``city_region`` until T7, 2026-11-29), so
+``scripts/collector.py`` can drop postings open only to candidates in
+Ukraine (checked 2026-11-01).
 """
 
 from __future__ import annotations
@@ -260,7 +260,7 @@ class DjinniCollector(BaseCollector):
                     if company:
                         record = replace(record, company=company)
                     if candidate_countries:
-                        record = replace(record, city_region=candidate_countries)
+                        record = replace(record, eligible_countries=candidate_countries)
                     result.records.append(record)
                     await asyncio.sleep(random.uniform(delay_min, max(delay_min, delay_max)))
             except Exception as error:

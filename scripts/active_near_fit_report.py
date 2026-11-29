@@ -15,7 +15,7 @@ skills_gap_report.py — and keeps only postings that are both near-fit
 from __future__ import annotations
 
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -27,17 +27,21 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from core.config import load_configuration
+from core.cross_dedup import normalize_company
 from core.ids import normalize_url
+from core.metadata import parse_date
 from core.storage import arrange_workbook_tabs, days_since_published, freshness_date
 
 SHEET_NAME = "active_near_fit"
 # `applied` first: the user marks "Да" there after sending; job_id last,
 # needed to carry that mark over to manual_review. `usd_month` and
 # `below_floor` replaced salary_usd_equivalent on 2026-11-01;
-# `days_since_published` added with the freshness sort (T10).
+# `days_since_published` added with the freshness sort (T10);
+# `eligible_countries` (T7) after city_region; `company_sent_30d` (IDEAS
+# 2026-11-27) right after company.
 COLUMNS = (
-    "applied", "decision", "days_since_published", "title", "company", "salary", "usd_month", "below_floor", "work_mode",
-    "country", "city_region", "source", "also_on", "seniority_manual", "main_reason", "review_notes", "url",
+    "applied", "decision", "days_since_published", "title", "company", "company_sent_30d", "salary", "usd_month", "below_floor", "work_mode",
+    "country", "city_region", "eligible_countries", "source", "also_on", "seniority_manual", "main_reason", "review_notes", "url",
     "job_id",
 )
 # Preferred copy when one job is listed several times (see core/cross_dedup.py):
@@ -48,6 +52,12 @@ APPLIED_HEADER_FILL = PatternFill(start_color="FFD966", end_color="FFD966", fill
 # Statuses in the applications sheet that take a posting off the to-do list.
 # "approved" (a draft ready to send) and "draft" stay on it.
 HANDLED_STATUSES = {"sent", "rejected"}
+# `company_sent_30d`: sent applications to the same company within this many
+# days; from REPEAT_COMPANY_LIMIT on the cell is red, so a third CV to one
+# company (EVOPLAY got two in November) is noticed before sending.
+COMPANY_WINDOW_DAYS = 30
+REPEAT_COMPANY_LIMIT = 2
+REPEAT_COMPANY_FILL = PatternFill(start_color="FF7C80", end_color="FF7C80", fill_type="solid")
 DECISION_FILLS = {
     "Подходит": PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid"),
     "Возможно": PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid"),
@@ -73,6 +83,44 @@ def handled_postings(application_rows: list[dict[str, str]]) -> tuple[set[str], 
         if row.get("url"):
             urls.add(normalize_url(str(row["url"])))
     return job_ids, urls
+
+
+def _sent_date(value: object) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return parse_date(value)
+
+
+def company_sent_counts(
+    application_rows: list[dict[str, object]],
+    master_by_id: dict[str, dict[str, object]],
+    today: date | None = None,
+    days: int = COMPANY_WINDOW_DAYS,
+) -> dict[str, int]:
+    """Normalized company -> applications with status `sent` and a
+    `date_sent` at most `days` days before `today`.
+
+    A row without a company takes it from jobs_master by job_id. A sent row
+    without a date cannot be placed in the window and is not counted; a
+    date after today (a typo or a time zone) is counted.
+    """
+    today = today or date.today()
+    counts: dict[str, int] = {}
+    for row in application_rows:
+        if str(row.get("status") or "").strip() != "sent":
+            continue
+        sent = _sent_date(row.get("date_sent"))
+        if sent is None or (today - sent).days > days:
+            continue
+        company = str(row.get("company") or "").strip()
+        if not company:
+            company = str(master_by_id.get(str(row.get("job_id") or "").strip(), {}).get("company") or "")
+        key = normalize_company(company)
+        if key:
+            counts[key] = counts.get(key, 0) + 1
+    return counts
 
 
 def _group(row: dict[str, str]) -> str:
@@ -214,6 +262,11 @@ def _write_sheet(workbook, rows: list[dict[str, str]]) -> None:
             for cell in sheet[sheet.max_row]:
                 cell.fill = fill
         sheet.cell(sheet.max_row, applied_col).fill = APPLIED_FILL
+        count = row.get("company_sent_30d")
+        if isinstance(count, int) and count >= REPEAT_COMPANY_LIMIT:
+            count_cell = sheet.cell(sheet.max_row, COLUMNS.index("company_sent_30d") + 1)
+            count_cell.fill = REPEAT_COMPANY_FILL
+            count_cell.font = Font(bold=True)
     sheet.cell(1, applied_col).fill = APPLIED_HEADER_FILL
     applied_letter = sheet.cell(1, applied_col).column_letter
     validation = DataValidation(type="list", formula1='"Да"', allow_blank=True)
@@ -245,8 +298,13 @@ def refresh_active_near_fit(
     application_rows = _sheet_rows(workbook["applications"]) if "applications" in workbook.sheetnames else []
     handled_job_ids, handled_urls = handled_postings(application_rows)
     rows = build_active_near_fit(joined, handled_job_ids, handled_urls)
+    sent_counts = company_sent_counts(application_rows, master_by_id, today)
     rows = [
-        {**row, **usd_month_columns(row, salary_floor), "days_since_published": days_since_published(row, today)}
+        {
+            **row, **usd_month_columns(row, salary_floor), "days_since_published": days_since_published(row, today),
+            # blank instead of 0, so the numbers that matter stand out
+            "company_sent_30d": sent_counts.get(normalize_company(str(row.get("company") or ""))) or "",
+        }
         for row in rows
     ]
     _write_sheet(workbook, rows)
@@ -263,7 +321,9 @@ def main() -> int:
     workbook.save(path)
     print(f"Active near-fit postings: {len(rows)}")
     for row in rows:
-        print(f"  [{row['decision']}] {row['title']} — {row['company']} ({row['source']})")
+        sent = row.get("company_sent_30d")
+        repeat = f" — {sent} sent to this company in {COMPANY_WINDOW_DAYS} days" if sent else ""
+        print(f"  [{row['decision']}] {row['title']} — {row['company']} ({row['source']}){repeat}")
     print()
     print(f"Saved '{SHEET_NAME}' sheet in {path}")
     return 0

@@ -59,7 +59,9 @@ REMOTE = "віддалено"
 ABROAD = "за кордоном"
 UKRAINE = "Україна"
 ANALYST_TITLE = re.compile(r"analy|аналіт|аналит", re.IGNORECASE)
-SALARY_TOKEN = re.compile(r"^(?:\$|€|£)?\s?\d[\d\s]*(?:[–-]\s?\d[\d\s]*)?\s?(?:\$|€|£|грн|USD|EUR)?$", re.IGNORECASE)
+# "від $2000" / "до $500" (from / up to) come with a no-break space after
+# the word; normalize_salary_token turns it into a plain space.
+SALARY_TOKEN = re.compile(r"^(?:(?:від|до)\s*)?(?:\$|€|£)?\s?\d[\d\s]*(?:[–-]\s?\d[\d\s]*)?\s?(?:\$|€|£|грн|USD|EUR)?$", re.IGNORECASE)
 FOREIGN_CITY = re.compile(r"^(?P<city>[^()]+?)\s*\((?P<country>[^()]+)\)$")
 # Country names as DOU writes them (Ukrainian) -> the English names the rest
 # of the pipeline uses. Unknown ones are kept as written.
@@ -102,6 +104,25 @@ def _is_place(token: str) -> bool:
     return bool(token) and token[0].isupper() and not re.search(r"\d", token) and len(token.split()) <= 4
 
 
+def normalize_salary_token(token: str) -> str:
+    """One plain space instead of the feed's no-break space ("від\xa0$2000")."""
+    return re.sub(r"\s+", " ", token).strip()
+
+
+def split_trailing_salary(company: str) -> tuple[str, str]:
+    """Split a salary token off the end of a saved company name.
+
+    Rows saved before T13 (2026-11-29) have "Добробут, від\xa0$2000" as the
+    company and a blank salary. Only the last comma-separated part is
+    checked, and only against SALARY_TOKEN, so digits inside a name ("42
+    Studio «Північ»", "Nordlicht, 1 Team Kyiv") are left alone.
+    """
+    head, sep, tail = company.rpartition(",")
+    if not sep or not head.strip() or not SALARY_TOKEN.match(tail.strip()):
+        return company, ""
+    return head.strip(), normalize_salary_token(tail)
+
+
 def parse_title(raw_title: str) -> dict[str, Any]:
     """Split a DOU feed title into title, company, salary and places."""
     text = clean_text(raw_title)
@@ -118,7 +139,7 @@ def parse_title(raw_title: str) -> dict[str, Any]:
     places = []
     for token in tokens[index:]:
         if not salary and SALARY_TOKEN.match(token):
-            salary = token
+            salary = normalize_salary_token(token)
         else:
             places.append(token)
     return {"title": title.strip(), "company": ", ".join(company_tokens), "salary": salary, "places": places}

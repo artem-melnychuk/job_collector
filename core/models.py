@@ -59,6 +59,11 @@ class JobRecord:
     # 2026-11-01).
     last_checked: str = ""
     date_closed: str = ""
+    # Countries the posting accepts candidates from (Djinni's "Countries
+    # where we consider candidates", Himalayas' locationRestrictions;
+    # "Worldwide" when open to all). Not the job's own place, which stays in
+    # city_region/country. Last so the CSV only grows.
+    eligible_countries: str = ""
 
     def to_dict(self) -> dict[str, str]:
         """Return the record in the canonical export schema."""

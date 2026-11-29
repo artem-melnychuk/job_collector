@@ -48,11 +48,27 @@ def load_master_cv_text(path: Path) -> str:
     return BeautifulSoup(html, "html.parser").get_text("\n", strip=True)
 
 
+def format_prompt_location(record: JobRecord) -> str:
+    """The prompt's Location value: "city_region (country); candidates from: eligible_countries".
+
+    Empty parts are left out. Djinni and Himalayas keep their candidate
+    countries in `eligible_countries` (T7) with `city_region` blank, so
+    without this the model would not see who may apply.
+    """
+    place = record.city_region
+    if record.country:
+        place = f"{place} ({record.country})" if place else record.country
+    parts = [place] if place else []
+    if record.eligible_countries:
+        parts.append(f"candidates from: {record.eligible_countries}")
+    return "; ".join(parts) or "not stated"
+
+
 def build_fit_score_prompt(record: JobRecord, cv_text: str) -> str:
     posting = (
         f"Title: {record.title}\n"
         f"Company: {record.company}\n"
-        f"Location: {record.city_region} ({record.country})\n"
+        f"Location: {format_prompt_location(record)}\n"
         f"Work format: {record.work_format}\n"
         f"Seniority (rule-based guess, may be wrong): {record.seniority}\n"
         f"Description:\n{record.full_text[:MAX_DESCRIPTION_CHARS]}"

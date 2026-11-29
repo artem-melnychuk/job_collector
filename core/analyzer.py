@@ -232,7 +232,23 @@ def split_required_preferred(skills: list[str], record: JobRecord) -> tuple[list
 SKILL_PATTERN_BY_NAME = dict(SKILL_RULES)
 
 
+# Sources that stored candidate countries in city_region before T7
+# (2026-11-29): Djinni since 2026-11-01, Himalayas since 2026-09-30.
+ELIGIBLE_COUNTRY_SOURCES = {"Djinni", "Himalayas"}
+
+
+def move_saved_eligible_countries(record: JobRecord) -> JobRecord:
+    """Move a saved row's candidate countries from city_region to
+    eligible_countries. Neither source puts anything else in city_region, so
+    the whole value moves. Runs on every analyzer pass; a row already moved
+    (or collected after T7) has eligible_countries set and is left alone."""
+    if record.source not in ELIGIBLE_COUNTRY_SOURCES or record.eligible_countries or not record.city_region:
+        return record
+    return replace(record, eligible_countries=record.city_region, city_region="")
+
+
 def analyze_record(record: JobRecord) -> JobRecord:
+    record = move_saved_eligible_countries(record)
     family, subcategory = classify_role(record)
     seniority, years_min, years_max = classify_seniority(record)
     skills = extract_skills(record)

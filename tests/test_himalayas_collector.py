@@ -10,7 +10,7 @@ from collectors.himalayas import (
     build_search_url,
     company_slug_from_url,
     fetch_company_job_urls,
-    format_locations,
+    format_eligible_countries,
     format_pub_date,
     format_salary,
     has_more_pages,
@@ -110,12 +110,13 @@ class HimalayasCollectorTests(unittest.TestCase):
         params = parse_qs(urlsplit(build_search_url("analyst", "France", 2)).query)
         self.assertEqual(params, {"q": ["analyst"], "sort": ["recent"], "page": ["2"], "country": ["France"]})
 
-    def test_format_locations_worldwide_single_and_long_lists(self) -> None:
-        self.assertEqual(format_locations([]), ("Worldwide", ""))
-        self.assertEqual(format_locations(["France"]), ("France", "France"))
+    def test_format_eligible_countries_worldwide_single_and_long_lists(self) -> None:
+        self.assertEqual(format_eligible_countries([]), ("Worldwide", ""))
+        self.assertEqual(format_eligible_countries(None), ("Worldwide", ""))
+        self.assertEqual(format_eligible_countries(["France"]), ("France", "France"))
         many = [f"Country {i}" for i in range(10)]
-        city_region, country = format_locations(many)
-        self.assertTrue(city_region.endswith("(+4 more)"))
+        eligible, country = format_eligible_countries(many)
+        self.assertEqual(eligible, ", ".join(many))  # whole list since T7
         self.assertEqual(country, "")
 
     def test_format_salary_and_pub_date(self) -> None:
@@ -132,7 +133,8 @@ class HimalayasCollectorTests(unittest.TestCase):
                                      salaryPeriod="monthly"), QUERIES[0])
         self.assertEqual(record.source, "Himalayas")
         self.assertEqual(record.work_format, "Remote")
-        self.assertEqual(record.city_region, "Worldwide")
+        self.assertEqual(record.city_region, "")
+        self.assertEqual(record.eligible_countries, "Worldwide")
         self.assertEqual(record.salary, "2000-3000 EUR/month")
         self.assertEqual(record.contract_type, "Full Time")
         self.assertIn("himalayas.app", record.note)

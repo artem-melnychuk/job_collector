@@ -72,7 +72,7 @@ class FakeRequest:
     async def get(self, url: str, timeout: int) -> FakeResponse:
         # RSS feed for the listing URL, the detail page for everything else
         # (empty by default: company name then falls back to the <strong>
-        # heuristic and city_region stays blank).
+        # heuristic and eligible_countries stays blank).
         return FakeResponse(SAMPLE_RSS if "/jobs/rss/" in url else self.detail_page)
 
 
@@ -136,11 +136,12 @@ class DjinniCollectorTests(unittest.TestCase):
     def test_parse_candidate_countries_returns_empty_when_absent(self) -> None:
         self.assertEqual(parse_candidate_countries_from_detail_html("<p>No countries here.</p>"), "")
 
-    def test_collect_stores_candidate_countries_in_city_region(self) -> None:
+    def test_collect_stores_candidate_countries_in_eligible_countries(self) -> None:
         result = run_collect("Data Analyst", detail_page=SAMPLE_DETAIL_PAGE)
         self.assertEqual(result.errors, 0)
         self.assertEqual(result.records[0].company, "N-iX")
-        self.assertEqual(result.records[0].city_region, "Ukraine")
+        self.assertEqual(result.records[0].eligible_countries, "Ukraine")
+        self.assertEqual(result.records[0].city_region, "")
 
     def test_parse_rss_items_reads_all_fields(self) -> None:
         items = parse_rss_items(SAMPLE_RSS)

@@ -32,6 +32,7 @@ MANUAL_REVIEW_COLUMNS = (
     "days_since_published",
     "source",
     "city_region",
+    "eligible_countries",
     "country",
     "contract_type",
     "url",
@@ -433,6 +434,10 @@ def _reconcile_updated(previous: JobRecord, incoming: JobRecord) -> JobRecord:
     # every re-collect would hide how long it sat before being applied to.
     if previous.date_collected and (not incoming.date_collected or previous.date_collected < incoming.date_collected):
         updates["date_collected"] = previous.date_collected
+    # A Djinni detail page that failed to load gives no candidate countries:
+    # unknown, not "anyone", so the saved list stays.
+    if not incoming.eligible_countries and previous.eligible_countries:
+        updates["eligible_countries"] = previous.eligible_countries
     earliest_published = _earlier_date_text(previous.date_published, incoming.date_published)
     if earliest_published != incoming.date_published:
         updates["date_published"] = earliest_published

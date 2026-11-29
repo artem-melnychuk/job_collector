@@ -20,6 +20,13 @@ Verified live 2026-09-30 against the API docs
   2026-10-06: Canonical's pages 1-3 held 2, 17 and 15 of 308), so
   ``totalCount``, not a short page, says whether more pages follow.
 
+Eligibility (``locationRestrictions``, the countries candidates may live in)
+goes to ``eligible_countries``, in full; ``city_region`` stays blank, since
+a remote posting here names no place of work (T7, 2026-11-29; before, a
+list shortened to six countries was stored in ``city_region``). The list
+can change after collection, so --check-availability refreshes it from the
+company listing it reads anyway (``refresh_eligible_countries``).
+
 Salary is structured (``minSalary``/``maxSalary``/``currency``/
 ``salaryPeriod``) on part of the postings. The docs ask anyone displaying
 the data to link back to himalayas.app; records keep the Himalayas posting
@@ -56,8 +63,6 @@ PAGE_SIZE = 20
 # (284), 16 and 15 pages.
 COMPANY_MAX_PAGES = 50
 PERIOD_SUFFIX = {"annual": "/year", "yearly": "/year", "monthly": "/month", "hourly": "/hour", "weekly": "/week", "daily": "/day"}
-# A posting can list dozens of eligible countries; keep the stored location readable.
-MAX_LOCATIONS_SHOWN = 6
 
 
 def clean_text(value: Any) -> str:
@@ -118,20 +123,19 @@ def format_salary(job: dict[str, Any]) -> str:
     return f"{amount} {currency}{period}".strip() if currency else f"{amount}{period}"
 
 
-def format_locations(restrictions: Any) -> tuple[str, str]:
-    """Return (city_region, country) from ``locationRestrictions``.
+def format_eligible_countries(restrictions: Any) -> tuple[str, str]:
+    """Return (eligible_countries, country) from ``locationRestrictions``.
 
     An empty list means the posting is open worldwide. A single country is
-    also the record's country; a longer list is shortened for readability.
+    also the record's country. The list is kept whole: the candidate-country
+    filter needs every entry, and jobs_master is not read by eye.
     """
-    places = [clean_text(place) for place in restrictions or [] if clean_text(place)]
+    if not isinstance(restrictions, list):
+        restrictions = []
+    places = [clean_text(place) for place in restrictions if clean_text(place)]
     if not places:
         return "Worldwide", ""
-    if len(places) == 1:
-        return places[0], places[0]
-    shown = ", ".join(places[:MAX_LOCATIONS_SHOWN])
-    extra = len(places) - MAX_LOCATIONS_SHOWN
-    return (f"{shown} (+{extra} more)" if extra > 0 else shown), ""
+    return ", ".join(places), (places[0] if len(places) == 1 else "")
 
 
 def format_pub_date(value: Any) -> str:
@@ -143,7 +147,7 @@ def format_pub_date(value: Any) -> str:
 
 
 def record_from_job(job: dict[str, Any], query: dict[str, str]) -> JobRecord:
-    city_region, country = format_locations(job.get("locationRestrictions"))
+    eligible_countries, country = format_eligible_countries(job.get("locationRestrictions"))
     description = clean_text(job.get("description"))
     record = JobRecord(
         source="Himalayas",
@@ -151,7 +155,6 @@ def record_from_job(job: dict[str, Any], query: dict[str, str]) -> JobRecord:
         date_published=format_pub_date(job.get("pubDate")),
         title=clean_text(job.get("title")),
         company=clean_text(job.get("companyName")),
-        city_region=city_region,
         country=country,
         work_format="Remote",
         source_work_format="Remote",
@@ -167,6 +170,7 @@ def record_from_job(job: dict[str, Any], query: dict[str, str]) -> JobRecord:
         note="Source: Himalayas public API (himalayas.app)",
         search_query=query["query"],
         job_category=query["category"],
+        eligible_countries=eligible_countries,
     )
     record.job_id = build_job_id(record)
     return record
@@ -198,11 +202,32 @@ class CompanyListing:
     complete: bool = False
     error: str = ""
     rate_limited: bool = False
+    # Normalized URL -> (eligible_countries, country) of each listed posting.
+    eligible: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     def status_of(self, url: str) -> str:
         if normalize_url(url) in self.urls:
             return "active"
         return "closed" if self.complete else "unknown"
+
+    def eligible_of(self, url: str) -> tuple[str, str] | None:
+        """(eligible_countries, country) the listing gives the posting, or
+        None when it is not listed."""
+        return self.eligible.get(normalize_url(url))
+
+
+def refresh_eligible_countries(record: JobRecord, listing: CompanyListing) -> bool:
+    """Update a saved posting's countries from the company listing (T7b).
+
+    Himalayas changes a posting's ``locationRestrictions`` after it is
+    collected. Only a listed posting is touched; whether it is listed says
+    nothing else here. Returns True when a value changed.
+    """
+    values = listing.eligible_of(record.url)
+    if values is None or (record.eligible_countries, record.country) == values:
+        return False
+    record.eligible_countries, record.country = values
+    return True
 
 
 async def fetch_company_job_urls(
@@ -245,7 +270,14 @@ async def fetch_company_job_urls(
             listing.rate_limited = isinstance(error, HttpStatusError) and error.status == 429
             break
         jobs = parse_jobs(payload)
-        listing.urls.update(normalize_url(clean_text(job.get("guid") or job.get("applicationLink"))) for job in jobs)
+        for job in jobs:
+            url = normalize_url(clean_text(job.get("guid") or job.get("applicationLink")))
+            if url:
+                listing.urls.add(url)
+                # A job object without the key says nothing about countries;
+                # reading it as "Worldwide" would overwrite a real list.
+                if "locationRestrictions" in job:
+                    listing.eligible[url] = format_eligible_countries(job.get("locationRestrictions"))
         if not has_more_pages(payload, page, len(jobs)):
             # Without totalCount the short page is only a guess at the end.
             listing.complete = total_count(payload) is not None

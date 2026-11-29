@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from core.fit_score import load_master_cv_text  # re-exported for callers
+from core.fit_score import format_prompt_location, load_master_cv_text  # load_master_cv_text re-exported for callers
 from core.models import JobRecord
 
 # A stronger model than fit_score's Haiku tier is deliberate here: scoring is
@@ -78,7 +78,7 @@ def build_cv_draft_prompt(record: JobRecord, cv_text: str) -> str:
     posting = (
         f"Title: {record.title}\n"
         f"Company: {record.company}\n"
-        f"Location: {record.city_region} ({record.country})\n"
+        f"Location: {format_prompt_location(record)}\n"
         f"Work format: {record.work_format}\n"
         f"Description:\n{record.full_text[:MAX_DESCRIPTION_CHARS]}"
     )
