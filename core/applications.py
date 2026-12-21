@@ -18,6 +18,7 @@ from pathlib import Path
 
 from core.cv_review import extract_verdict, has_review
 from core.ids import normalize_url
+from core.labels import NO, YES
 from core.metadata import parse_date
 from core.models import JobRecord
 
@@ -46,10 +47,6 @@ APPLICATIONS_INPUT_COLUMNS = ("status", "response", "date_sent", "notes")
 
 DEFAULT_STATUS = "draft"
 STATUS_OPTIONS = ("draft", "approved", "rejected", "sent")
-# What the employer did with a sent application; blank = still waiting.
-# Next to days_from_published / days_from_found it shows whether applying
-# sooner gets more replies.
-RESPONSE_OPTIONS = ("нет ответа", "отказ", "интервью", "оффер")
 
 
 @dataclass
@@ -149,7 +146,7 @@ def build_applications_rows(
                 "company": record.company if record else "",
                 "url": record.url if record else "",
                 "review_verdict": draft.review_verdict,
-                "pdf_ready": "Да" if draft.pdf_ready else "Нет",
+                "pdf_ready": YES if draft.pdf_ready else NO,
                 "status": previous.get("status") or DEFAULT_STATUS,
                 "date_sent": _date_str(previous.get("date_sent")),
                 "response": str(previous.get("response") or ""),
@@ -210,7 +207,7 @@ def apply_applied_marks(
     marks: dict[str, object],
     today: date | None = None,
 ) -> dict[str, dict[str, str]]:
-    """Fold the user's `applied` marks (job_id -> "Да" or a date, from
+    """Fold the user's `applied` marks (job_id -> "Yes" or a date, from
     manual_review) into the applications rows as `sent`.
 
     A posting not yet in the log gets a new row. One that is still a draft

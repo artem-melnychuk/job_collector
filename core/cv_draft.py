@@ -20,7 +20,7 @@ from core.models import JobRecord
 # A stronger model than fit_score's Haiku tier is deliberate here: scoring is
 # a classification task, this is generation that gets read by a real human
 # recruiter - worth the extra cost per call, and the volume is much lower
-# (only "Подходит" + still-active postings, not every undecided one).
+# (only "Fits" + still-active postings, not every undecided one).
 DEFAULT_MODEL = "claude-sonnet-5"
 # Confirmed live 2026-09-14: claude-sonnet-5 spends part of this same budget
 # on an internal "thinking" content block before writing the actual JSON

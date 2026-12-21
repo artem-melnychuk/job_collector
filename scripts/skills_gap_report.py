@@ -13,6 +13,7 @@ import openpyxl
 from openpyxl.chart import BarChart, Reference
 from openpyxl.styles import Font, PatternFill
 
+from core.labels import english_values
 from core.skill_recommendations import (
     build_recommendations,
     count_certification_mentions,
@@ -35,7 +36,7 @@ def _sheet_rows(worksheet) -> list[dict[str, str]]:
     headers = [cell.value for cell in worksheet[1]]
     rows = []
     for row in worksheet.iter_rows(min_row=2, values_only=True):
-        rows.append({header: value for header, value in zip(headers, row) if header})
+        rows.append(english_values({header: value for header, value in zip(headers, row) if header}))
     return rows
 
 
@@ -163,7 +164,7 @@ def main() -> int:
     print(f"Reviewed postings: {len(review_rows)}")
     print(f"Rejected/filtered: {rejection_report.total_rejected}\n")
 
-    print("=== Skills that show up in near-fit postings (Подходит/Возможно) but I don't have ===")
+    print("=== Skills that show up in near-fit postings (Fits/Maybe) but I don't have ===")
     if not skill_report.gap:
         print("(none — every required/preferred skill in near-fit postings is already covered)")
     for skill, count in skill_report.gap.most_common(15):

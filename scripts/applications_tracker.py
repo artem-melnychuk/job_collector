@@ -27,13 +27,13 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from core.applications import (
     APPLICATIONS_COLUMNS,
     APPLICATIONS_INPUT_COLUMNS,
-    RESPONSE_OPTIONS,
     STATUS_OPTIONS,
     apply_applied_marks,
     build_applications_rows,
     url_key,
     scan_draft_files,
 )
+from core.labels import RESPONSE_OPTIONS, english_values
 from core.storage import arrange_workbook_tabs, load_manual_review, load_records, workbook_open_message
 from scripts.active_near_fit_report import copy_applied_marks, load_salary_floor, refresh_active_near_fit
 
@@ -64,10 +64,10 @@ def load_existing_applications(path: Path) -> dict[str, dict[str, str]]:
         return {}
     result = {}
     for _, row in dataframe.iterrows():
-        values = {
+        values = english_values({
             column: ("" if isinstance(value, float) and value != value else value)
             for column, value in row.to_dict().items()
-        }
+        })
         job_id = str(values.get("job_id", "")).strip()
         url = str(values.get("url", "")).strip()
         # A row typed in by hand often has only a URL (the job_id is an

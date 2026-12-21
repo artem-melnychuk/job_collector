@@ -160,7 +160,7 @@ def inherit_group_decisions(rows: list[dict[str, object]], columns: tuple[str, .
         if len({str(row.get("decision")).strip() for row in graded}) > 1:
             continue
         donor = graded[0]
-        note = f"Оценка перенесена с копии {donor.get('source', '')} ({donor.get('job_id', '')}): та же вакансия под другой ссылкой."
+        note = f"Grade copied from {donor.get('source', '')} ({donor.get('job_id', '')}): the same job under another link."
         for row in ungraded:
             for column in columns:
                 row[column] = donor.get(column, "")

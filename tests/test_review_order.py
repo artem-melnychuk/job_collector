@@ -37,8 +37,8 @@ class ManualReviewOrderTests(unittest.TestCase):
             record("unknown_status", "2026-11-26", status="unknown"),
         ]
         existing = {
-            "graded_old": {"decision": "Не подходит", "main_reason": "Senior"},
-            "graded_new": {"decision": "Возможно"},
+            "graded_old": {"decision": "Does not fit", "main_reason": "Senior"},
+            "graded_new": {"decision": "Maybe"},
         }
         frame = _manual_review_dataframe(records, existing, TODAY)
         self.assertEqual(
@@ -69,36 +69,36 @@ class ManualReviewOrderTests(unittest.TestCase):
             sheet = pd.read_excel(path, sheet_name="manual_review", dtype=str)
             self.assertEqual(list(sheet["job_id"]), ["new", "old"])
             sheet.loc[sheet["job_id"] == "old", ["decision", "review_notes", "applied"]] = [
-                "Подходит", "note for old", "Да",
+                "Fits", "note for old", "Yes",
             ]
             with pd.ExcelWriter(path, engine="openpyxl", mode="a", if_sheet_exists="replace") as writer:
                 sheet.to_excel(writer, sheet_name="manual_review", index=False)
 
             save_records(records, path)
             saved = pd.read_excel(path, sheet_name="manual_review", dtype=str).fillna("").set_index("job_id")
-            self.assertEqual(saved.loc["old", "decision"], "Подходит")
+            self.assertEqual(saved.loc["old", "decision"], "Fits")
             self.assertEqual(saved.loc["old", "review_notes"], "note for old")
-            self.assertEqual(saved.loc["old", "applied"], "Да")
+            self.assertEqual(saved.loc["old", "applied"], "Yes")
             self.assertEqual(saved.loc["new", "decision"], "")
 
 
 class ActiveNearFitFreshnessTests(unittest.TestCase):
-    base = {"should_be_filtered": "Нет", "availability_status": "active"}
+    base = {"should_be_filtered": "No", "availability_status": "active"}
 
     def test_sorted_newest_first_undated_last(self) -> None:
         rows = [
-            {**self.base, "decision": "Подходит", "title": "old", "date_published": "2026-11-01"},
-            {**self.base, "decision": "Возможно", "title": "undated", "date_published": "", "date_collected": ""},
-            {**self.base, "decision": "Возможно", "title": "new", "date_published": "2026-11-25"},
-            {**self.base, "decision": "Подходит", "title": "seen", "date_published": "", "date_collected": "2026-11-10"},
+            {**self.base, "decision": "Fits", "title": "old", "date_published": "2026-11-01"},
+            {**self.base, "decision": "Maybe", "title": "undated", "date_published": "", "date_collected": ""},
+            {**self.base, "decision": "Maybe", "title": "new", "date_published": "2026-11-25"},
+            {**self.base, "decision": "Fits", "title": "seen", "date_published": "", "date_collected": "2026-11-10"},
         ]
         kept = build_active_near_fit(rows)
         self.assertEqual([row["title"] for row in kept], ["new", "seen", "old", "undated"])
 
     def test_same_date_puts_подходит_first(self) -> None:
         rows = [
-            {**self.base, "decision": "Возможно", "title": "maybe", "date_published": "2026-11-25"},
-            {**self.base, "decision": "Подходит", "title": "fit", "date_published": "2026-11-25"},
+            {**self.base, "decision": "Maybe", "title": "maybe", "date_published": "2026-11-25"},
+            {**self.base, "decision": "Fits", "title": "fit", "date_published": "2026-11-25"},
         ]
         self.assertEqual([row["title"] for row in build_active_near_fit(rows)], ["fit", "maybe"])
 
@@ -110,7 +110,7 @@ class ActiveNearFitFreshnessTests(unittest.TestCase):
         master.append(["j1", "A", "active", "2026-11-20"])
         review = workbook.create_sheet("manual_review")
         review.append(["job_id", "decision", "should_be_filtered", "applied"])
-        review.append(["j1", "Подходит", "Нет", None])
+        review.append(["j1", "Fits", "No", None])
 
         refresh_active_near_fit(workbook, None, TODAY)
         sheet = workbook["active_near_fit"]

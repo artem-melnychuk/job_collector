@@ -3,7 +3,7 @@ item 8.2).
 
 Each call costs real money, so this is a deliberately separate, explicitly
 run script - not part of the free collect/analyze pass. Scope is narrow on
-purpose: only postings marked `Подходит` in `manual_review` AND still
+purpose: only postings marked `Fits` in `manual_review` AND still
 `active` per the last `--check-availability` run - the same "worth acting
 on right now" set `scripts/active_near_fit_report.py` surfaces, restricted
 further to the strongest tier. One markdown file per posting under
@@ -26,6 +26,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.cv_draft import DEFAULT_MODEL, generate_draft, load_master_cv_text, render_draft_markdown
+from core.labels import FITS
 from core.storage import load_manual_review, load_records
 
 DATA_PATH = PROJECT_ROOT / "data" / "processed" / "jobs_clean_v1.xlsx"
@@ -42,7 +43,7 @@ def select_candidates(records, manual_review: dict, output_dir: Path, regenerate
     for record in records:
         review = manual_review.get(record.job_id, {})
         decision = str(review.get("decision", "")).strip()
-        if decision != "Подходит":
+        if decision != FITS:
             continue
         if str(record.availability_status or "").strip().casefold() != "active":
             continue
@@ -86,7 +87,7 @@ def main() -> int:
 
     candidates = select_candidates(records, manual_review, args.dir, args.regenerate)[: args.limit]
     print(f"Total records: {len(records)}")
-    print(f"Подходит + active + no existing draft this run: {len(candidates)} (limit {args.limit})")
+    print(f"{FITS} + active + no existing draft this run: {len(candidates)} (limit {args.limit})")
 
     args.dir.mkdir(parents=True, exist_ok=True)
     drafted = 0

@@ -7,7 +7,7 @@ matched by job_id or, for rows typed in by hand, by URL.
 Joins manual_review (decision, should_be_filtered) with jobs_master
 (availability_status, url, location) — the same join shape as
 skills_gap_report.py — and keeps only postings that are both near-fit
-(Подходит/Возможно, not filtered) and still live (availability_status ==
+(Fits/Maybe, not filtered) and still live (availability_status ==
 "active"). Point-in-time: availability_status only reflects the last
 --check-availability run, not the current moment.
 """
@@ -29,11 +29,12 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from core.config import load_configuration
 from core.cross_dedup import normalize_company
 from core.ids import normalize_url
+from core.labels import FITS, MAYBE, NEAR_FIT, YES, english_values
 from core.metadata import parse_date
 from core.storage import arrange_workbook_tabs, days_since_published, freshness_date
 
 SHEET_NAME = "active_near_fit"
-# `applied` first: the user marks "Да" there after sending; job_id last,
+# `applied` first: the user marks "Yes" there after sending; job_id last,
 # needed to carry that mark over to manual_review. `usd_month` and
 # `below_floor` replaced salary_usd_equivalent on 2026-11-01;
 # `days_since_published` added with the freshness sort (T10);
@@ -59,8 +60,8 @@ COMPANY_WINDOW_DAYS = 30
 REPEAT_COMPANY_LIMIT = 2
 REPEAT_COMPANY_FILL = PatternFill(start_color="FF7C80", end_color="FF7C80", fill_type="solid")
 DECISION_FILLS = {
-    "Подходит": PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid"),
-    "Возможно": PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid"),
+    FITS: PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid"),
+    MAYBE: PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid"),
 }
 
 
@@ -68,7 +69,7 @@ def _sheet_rows(worksheet) -> list[dict[str, str]]:
     headers = [cell.value for cell in worksheet[1]]
     rows = []
     for row in worksheet.iter_rows(min_row=2, values_only=True):
-        rows.append({header: value for header, value in zip(headers, row) if header})
+        rows.append(english_values({header: value for header, value in zip(headers, row) if header}))
     return rows
 
 
@@ -154,8 +155,8 @@ def build_active_near_fit(
     handled_groups = {_group(row) for row in joined if _group(row) and handled(row)}
     kept = [
         row for row in joined
-        if str(row.get("decision", "")).strip() in {"Подходит", "Возможно"}
-        and str(row.get("should_be_filtered", "")).strip() != "Да"
+        if str(row.get("decision", "")).strip() in NEAR_FIT
+        and str(row.get("should_be_filtered", "")).strip() != YES
         and str(row.get("availability_status", "")).strip() == "active"
         and not handled(row)
         and _group(row) not in handled_groups
@@ -171,8 +172,8 @@ def build_active_near_fit(
         if not group:
             continue
         current = best.get(group)
-        rank = (row.get("decision") != "Подходит", _source_rank(row), str(row.get("job_id") or ""))
-        if current is None or rank < (current.get("decision") != "Подходит", _source_rank(current), str(current.get("job_id") or "")):
+        rank = (row.get("decision") != FITS, _source_rank(row), str(row.get("job_id") or ""))
+        if current is None or rank < (current.get("decision") != FITS, _source_rank(current), str(current.get("job_id") or "")):
             best[group] = row
     collapsed = []
     for row in kept:
@@ -184,10 +185,10 @@ def build_active_near_fit(
             row = {**row, "also_on": ", ".join(sorted({str(other.get("source") or "") for other in others}))}
         collapsed.append(row)
     # Newest first (date_published, else first seen): a posting loses value
-    # by the day. Undated rows go last; Подходит before Возможно breaks ties.
+    # by the day. Undated rows go last; Fits before Maybe breaks ties.
     def freshness_key(row: dict[str, str]) -> tuple:
         fresh = freshness_date(row)
-        return (fresh is None, -fresh.toordinal() if fresh else 0, row.get("decision") != "Подходит", row.get("source", ""))
+        return (fresh is None, -fresh.toordinal() if fresh else 0, row.get("decision") != FITS, row.get("source", ""))
 
     collapsed.sort(key=freshness_key)
     return collapsed
@@ -231,7 +232,7 @@ def load_salary_floor(config_dir: Path = PROJECT_ROOT / "config") -> float | Non
 
 
 def usd_month_columns(row: dict[str, str], salary_floor: float | None) -> dict[str, str]:
-    """`usd_month` ("1800–2500") and `below_floor` ("Да" when even the top
+    """`usd_month` ("1800–2500") and `below_floor` ("Yes" when even the top
     of the range is under the floor), from the analyzer's salary_usd_month_*."""
     low = str(row.get("salary_usd_month_min") or "").strip()
     high = str(row.get("salary_usd_month_max") or "").strip()
@@ -240,7 +241,7 @@ def usd_month_columns(row: dict[str, str], salary_floor: float | None) -> dict[s
     except ValueError:
         return {"usd_month": "", "below_floor": ""}
     below = salary_floor is not None and top < salary_floor
-    return {"usd_month": high if low in ("", high) else f"{low}–{high}", "below_floor": "Да" if below else ""}
+    return {"usd_month": high if low in ("", high) else f"{low}–{high}", "below_floor": YES if below else ""}
 
 
 def _write_sheet(workbook, rows: list[dict[str, str]]) -> None:
@@ -269,7 +270,7 @@ def _write_sheet(workbook, rows: list[dict[str, str]]) -> None:
             count_cell.font = Font(bold=True)
     sheet.cell(1, applied_col).fill = APPLIED_HEADER_FILL
     applied_letter = sheet.cell(1, applied_col).column_letter
-    validation = DataValidation(type="list", formula1='"Да"', allow_blank=True)
+    validation = DataValidation(type="list", formula1=f'"{YES}"', allow_blank=True)
     sheet.add_data_validation(validation)
     validation.add(f"{applied_letter}2:{applied_letter}{max(sheet.max_row, 2)}")
     sheet.freeze_panes = "B2"

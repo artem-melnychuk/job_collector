@@ -14,6 +14,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from core.cross_dedup import inherit_group_decisions
 from core.ids import build_deduplication_key, build_job_id
+from core.labels import DECISIONS, FITS, MAYBE, NO, NOT_FIT, UNCLEAR, YES, english_values
 from core.metadata import parse_date
 from core.models import JOB_RECORD_COLUMNS, JobRecord
 
@@ -55,7 +56,7 @@ MANUAL_REVIEW_COLUMNS = (
     "review_notes",
 )
 
-# `applied`: the user marks "Да" (or types the date) once they have sent an
+# `applied`: the user marks "Yes" (or types the date) once they have sent an
 # application; scripts/applications_tracker.py turns every mark into a
 # `sent` row in the applications sheet, so the log never has to be typed.
 MANUAL_INPUT_COLUMNS = (
@@ -94,7 +95,7 @@ def compute_personal_fit(decision: str, main_reason: str) -> str:
     reason = str(main_reason or "").strip()
     if not decision:
         return ""
-    if decision == "Подходит" or not reason:
+    if decision == FITS or not reason:
         return decision
     return f"{decision} — {reason}"
 
@@ -152,7 +153,7 @@ def load_manual_review(output_path: Path) -> dict[str, dict[str, object]]:
     for _, row in dataframe.iterrows():
         job_id = str(row.get("job_id", "")).strip()
         if job_id and job_id.casefold() != "nan":
-            result[job_id] = {column: _clean_cell(value) for column, value in row.to_dict().items()}
+            result[job_id] = english_values({column: _clean_cell(value) for column, value in row.to_dict().items()})
     return result
 
 
@@ -222,23 +223,23 @@ def _style_manual_review_sheet(worksheet) -> None:
         for row_index in range(2, worksheet.max_row + 1):
             worksheet.cell(row_index, column_index).fill = yellow
 
-    # `applied` holds "Да" or the date typed with Ctrl+; in Excel. pandas
+    # `applied` holds "Yes" or the date typed with Ctrl+; in Excel. pandas
     # writes that date back with a time part ("2026-10-05 00:00:00") on every
-    # rebuild, so show it as a plain date. Text cells ("Да") are unaffected.
+    # rebuild, so show it as a plain date. Text cells ("Yes") are unaffected.
     applied_column = MANUAL_REVIEW_COLUMNS.index("applied") + 1
     for row_index in range(2, worksheet.max_row + 1):
         worksheet.cell(row_index, applied_column).number_format = "YYYY-MM-DD"
 
     validations = {
-        "decision": '"Подходит,Возможно,Не подходит"',
-        "applied": '"Да"',
-        "should_be_filtered": '"Да,Нет,Неясно"',
-        "french_required": '"Да,Нет,Неясно"',
-        "work_mode": '"Remote,Hybrid,Office,Неясно"',
-        "location_fit": '"Подходит,Не подходит,Неясно"',
-        "seniority_manual": '"Junior,Mid-level,Senior,Lead,Manager,Неясно"',
-        "coding_intensity": '"Низкая,Средняя,Высокая"',
-        "experience_fit": '"Да,Частично,Нет"',
+        "decision": f'"{",".join(DECISIONS)}"',
+        "applied": f'"{YES}"',
+        "should_be_filtered": f'"{YES},{NO},{UNCLEAR}"',
+        "french_required": f'"{YES},{NO},{UNCLEAR}"',
+        "work_mode": '"Remote,Hybrid,Office,Unclear"',
+        "location_fit": '"Fits,Does not fit,Unclear"',
+        "seniority_manual": '"Junior,Mid-level,Senior,Lead,Manager,Unclear"',
+        "coding_intensity": '"Low,Medium,High"',
+        "experience_fit": '"Yes,Partly,No"',
     }
     for column_name, formula in validations.items():
         column_index = MANUAL_REVIEW_COLUMNS.index(column_name) + 1
@@ -255,9 +256,9 @@ def _style_manual_review_sheet(worksheet) -> None:
     last_column_letter = worksheet.cell(1, len(MANUAL_REVIEW_COLUMNS)).column_letter
     data_range = f"A2:{last_column_letter}{max(worksheet.max_row, 2)}"
     decision_fills = {
-        "Подходит": PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid"),
-        "Возможно": PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid"),
-        "Не подходит": PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid"),
+        FITS: PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid"),
+        MAYBE: PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid"),
+        NOT_FIT: PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid"),
     }
     for value, fill in decision_fills.items():
         worksheet.conditional_formatting.add(

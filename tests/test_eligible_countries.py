@@ -231,8 +231,8 @@ class ManualReviewSheetTests(unittest.TestCase):
             path = Path(tmp) / "jobs.xlsx"
             save_records([record], path)
             frame = pd.read_excel(path, sheet_name="manual_review", dtype=str).fillna("")
-            frame.loc[0, "decision"] = "Подходит"
-            frame.loc[0, "applied"] = "Да"
+            frame.loc[0, "decision"] = "Fits"
+            frame.loc[0, "applied"] = "Yes"
             frame.loc[0, "main_reason"] = "remote, Europe"
             with pd.ExcelWriter(path, mode="a", if_sheet_exists="replace") as writer:
                 frame.to_excel(writer, sheet_name="manual_review", index=False)
@@ -242,16 +242,16 @@ class ManualReviewSheetTests(unittest.TestCase):
             self.assertEqual(tuple(frame.columns), MANUAL_REVIEW_COLUMNS)
             row = frame.iloc[0]
             self.assertEqual(row["eligible_countries"], "Countries of Europe or Ukraine")
-            self.assertEqual(row["decision"], "Подходит")
-            self.assertEqual(row["applied"], "Да")
+            self.assertEqual(row["decision"], "Fits")
+            self.assertEqual(row["applied"], "Yes")
             self.assertEqual(row["main_reason"], "remote, Europe")
 
             sheet = load_workbook(path)["manual_review"]
             headers = {cell.value: cell.column_letter for cell in sheet[1]}
             dropdowns = {str(dv.sqref).split(":")[0]: dv.formula1 for dv in sheet.data_validations.dataValidation}
-            self.assertEqual(dropdowns[f"{headers['decision']}2"], '"Подходит,Возможно,Не подходит"')
-            self.assertEqual(dropdowns[f"{headers['applied']}2"], '"Да"')
-            self.assertEqual(dropdowns[f"{headers['experience_fit']}2"], '"Да,Частично,Нет"')
+            self.assertEqual(dropdowns[f"{headers['decision']}2"], '"Fits,Maybe,Does not fit"')
+            self.assertEqual(dropdowns[f"{headers['applied']}2"], '"Yes"')
+            self.assertEqual(dropdowns[f"{headers['experience_fit']}2"], '"Yes,Partly,No"')
             self.assertEqual(sheet[f"{headers['applied']}2"].number_format, "YYYY-MM-DD")
             # Yellow input block starts at `decision`, not one column early.
             self.assertEqual(sheet[f"{headers['decision']}1"].fill.fgColor.rgb, "00FFD966")

@@ -16,7 +16,7 @@ class SelectCandidatesTests(unittest.TestCase):
             JobRecord(job_id="c", title="Undecided, already scored", fit_score="60"),
         ]
         self.manual_review = {
-            "a": {"decision": "Подходит"},
+            "a": {"decision": "Fits"},
             "b": {"decision": ""},
             "c": {"decision": ""},
         }
@@ -46,16 +46,16 @@ class CalibrationSampleTests(unittest.TestCase):
             JobRecord(job_id="ungraded", full_text=TEXT, date_collected="2026-11-28"),
         ]
         review = {
-            "fit_old": {"decision": "Подходит"}, "fit_new": {"decision": "Подходит"},
-            "maybe": {"decision": "Возможно"},
-            "no_1": {"decision": "Не подходит"}, "no_2": {"decision": "Не подходит"},
-            "no_short": {"decision": "Не подходит"}, "ungraded": {"decision": ""},
+            "fit_old": {"decision": "Fits"}, "fit_new": {"decision": "Fits"},
+            "maybe": {"decision": "Maybe"},
+            "no_1": {"decision": "Does not fit"}, "no_2": {"decision": "Does not fit"},
+            "no_short": {"decision": "Does not fit"}, "ungraded": {"decision": ""},
         }
         sample = select_calibration_sample(records, review, 4)
-        # 4 = 2 + 1 + 1: the remainder goes to Подходит; Возможно has only one.
+        # 4 = 2 + 1 + 1: the remainder goes to Fits; Maybe has only one.
         self.assertEqual(
             [(decision, record.job_id) for decision, record in sample],
-            [("Подходит", "fit_new"), ("Подходит", "fit_old"), ("Возможно", "maybe"), ("Не подходит", "no_2")],
+            [("Fits", "fit_new"), ("Fits", "fit_old"), ("Maybe", "maybe"), ("Does not fit", "no_2")],
         )
 
     def test_copies_of_one_job_count_once(self) -> None:
@@ -64,14 +64,14 @@ class CalibrationSampleTests(unittest.TestCase):
             JobRecord(job_id="b", full_text=TEXT, date_collected="2026-11-01", duplicate_group="g1"),
             JobRecord(job_id="c", full_text=TEXT, date_collected="2026-10-01"),
         ]
-        review = {job_id: {"decision": "Подходит"} for job_id in ("a", "b", "c")}
+        review = {job_id: {"decision": "Fits"} for job_id in ("a", "b", "c")}
         sample = select_calibration_sample(records, review, 6)
         self.assertEqual([record.job_id for _, record in sample], ["a", "c"])
 
     def test_summary_counts_passes_per_threshold(self) -> None:
-        rows = [("Подходит", 80), ("Подходит", 55), ("Возможно", 45), ("Не подходит", 20), ("Не подходит", 60)]
+        rows = [("Fits", 80), ("Fits", 55), ("Maybe", 45), ("Does not fit", 20), ("Does not fit", 60)]
         lines = calibration_summary(rows, thresholds=(50,))
-        self.assertIn("Подходит: n=2, min 55, median 67.5, max 80", lines)
+        self.assertIn("Fits: n=2, min 55, median 67.5, max 80", lines)
         self.assertIn("  >= 50: 2 of 2 / 0 of 1 / 1 of 2", lines)
 
 

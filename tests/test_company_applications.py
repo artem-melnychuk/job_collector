@@ -52,7 +52,7 @@ def _sheet_values(workbook):
 class CompanySentCountTests(unittest.TestCase):
     def test_counts_sent_applications_to_same_company_in_last_30_days(self) -> None:
         master = [_open("new_evo", "ACME"), _open("new_other", "Other Co"), _open("old_evo1", "ACME"), _open("old_evo2", "Acme LLC")]
-        review = [{"job_id": "new_evo", "decision": "Подходит"}, {"job_id": "new_other", "decision": "Возможно"}]
+        review = [{"job_id": "new_evo", "decision": "Fits"}, {"job_id": "new_other", "decision": "Maybe"}]
         applications = [
             {"company": "ACME", "status": "sent", "date_sent": "2026-11-03", "job_id": "old_evo1"},
             # Different spelling, same company after normalize_company.
@@ -69,7 +69,7 @@ class CompanySentCountTests(unittest.TestCase):
 
     def test_two_or_more_is_highlighted_one_is_not(self) -> None:
         master = [_open("a", "Alpha"), _open("b", "Beta"), _open("a_old1", "Alpha"), _open("a_old2", "Alpha"), _open("b_old", "Beta")]
-        review = [{"job_id": "a", "decision": "Подходит"}, {"job_id": "b", "decision": "Подходит"}]
+        review = [{"job_id": "a", "decision": "Fits"}, {"job_id": "b", "decision": "Fits"}]
         applications = [
             {"company": "Alpha", "status": "sent", "date_sent": "2026-11-20", "job_id": "a_old1"},
             {"company": "Alpha", "status": "sent", "date_sent": "2026-11-21", "job_id": "a_old2"},
@@ -114,7 +114,7 @@ class CompanySentCountTests(unittest.TestCase):
 
     def test_manual_review_and_applications_unchanged(self) -> None:
         master = [_open("a", "Alpha"), _open("a_old", "Alpha")]
-        review = [{"job_id": "a", "decision": "Подходит"}]
+        review = [{"job_id": "a", "decision": "Fits"}]
         applications = [{"company": "Alpha", "status": "sent", "date_sent": "2026-11-20", "job_id": "a_old"}]
         workbook = _workbook(master, review, applications)
 

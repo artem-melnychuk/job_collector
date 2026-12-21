@@ -7,7 +7,7 @@ scores postings nobody has manually decided on yet (skips anything with a
 so a rerun only pays for genuinely new postings unless told otherwise.
 
 `--calibrate N` (T14) scores N postings the owner has already graded, split
-evenly across Подходит / Возможно / Не подходит, prints "score - decision"
+evenly across Fits / Maybe / Does not fit, prints "score - decision"
 and how many of each pass a range of thresholds, and writes nothing to the
 workbook: it is how the threshold for "show this one first" is chosen.
 
@@ -29,12 +29,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.fit_score import DEFAULT_MODEL, load_master_cv_text, score_record
+from core.labels import DECISIONS
 from core.storage import load_manual_review, load_records, save_records
 
 DATA_PATH = PROJECT_ROOT / "data" / "processed" / "jobs_clean_v1.xlsx"
 DEFAULT_CV_PATH = PROJECT_ROOT / "CV" / "resume_improved.html"
 CALIBRATION_REPORT = PROJECT_ROOT / "reports" / "fit_calibration.csv"
-CALIBRATION_DECISIONS = ("Подходит", "Возможно", "Не подходит")
+CALIBRATION_DECISIONS = DECISIONS
 CALIBRATION_THRESHOLDS = (30, 40, 50, 60, 70)
 # A posting with almost no text gives the model nothing to judge.
 MIN_CALIBRATION_TEXT = 300
@@ -97,7 +98,7 @@ def calibration_summary(rows: list[tuple[str, int]], thresholds=CALIBRATION_THRE
             )
         else:
             lines.append(f"{decision}: n=0")
-    lines.append("Threshold: passes (Подходит / Возможно / Не подходит)")
+    lines.append("Threshold: passes (Fits / Maybe / Does not fit)")
     for threshold in thresholds:
         passed = [sum(1 for score in by_decision[d] if score >= threshold) for d in CALIBRATION_DECISIONS]
         totals = [len(by_decision[d]) for d in CALIBRATION_DECISIONS]

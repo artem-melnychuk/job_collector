@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 526" width="1280" height="526" role="img" aria-labelledby="t d">
+<title id="t">Tools named in 528 analyst postings</title>
+<desc id="d">Bar chart of the share of postings that mention each tool: SQL 54.7%, Python 36.4%, Power BI 26.1%, Excel 24.8%, Tableau 20.6%, Looker 11.2%, BigQuery 8.9%, dbt 5.7%, Snowflake 4.7%, GA4 / Google Analytics 3.6%.</desc>
+<style>.flow{animation:flow 1.8s linear infinite}@keyframes flow{to{stroke-dashoffset:-24}}@media (prefers-reduced-motion:reduce){.flow{animation:none}}</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10172A"/><stop offset="1" stop-color="#1A2542"/></linearGradient>
+<radialGradient id="glow" cx="0.8" cy="0.9" r=".6"><stop offset="0" stop-color="#5B9BF3" stop-opacity=".20"/><stop offset="1" stop-color="#5B9BF3" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="526" rx="28" fill="url(#bg)"/>
+<rect width="1280" height="526" rx="28" fill="url(#glow)"/>
+<text x="100" y="70" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="28" font-weight="700" fill="#F2F4FA" text-anchor="start" >Tools named in 528 analyst postings</text>
+<text x="100" y="101" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#AEB9D4" text-anchor="start" >Share of postings that mention each tool, collected 18 August to 21 December 2026</text>
+<rect x="339" y="128" width="1" height="362" fill="#AEB9D4" fill-opacity=".45"/>
+<text x="324" y="148" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >SQL</text>
+<path d="M340 133h739.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-739.9z" fill="#5B9BF3"/>
+<text x="1096" y="148" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >54.7%</text>
+<text x="324" y="185" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >Python</text>
+<path d="M340 170h491.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-491.0z" fill="#5B9BF3"/>
+<text x="847" y="185" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >36.4%</text>
+<text x="324" y="222" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >Power BI</text>
+<path d="M340 207h351.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-351.0z" fill="#5B9BF3"/>
+<text x="707" y="222" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >26.1%</text>
+<text x="324" y="259" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >Excel</text>
+<path d="M340 244h333.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-333.3z" fill="#5B9BF3"/>
+<text x="689" y="259" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >24.8%</text>
+<text x="324" y="296" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >Tableau</text>
+<path d="M340 281h276.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-276.2z" fill="#5B9BF3"/>
+<text x="632" y="296" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >20.6%</text>
+<text x="324" y="333" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >Looker</text>
+<path d="M340 318h148.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-148.3z" fill="#5B9BF3"/>
+<text x="504" y="333" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >11.2%</text>
+<text x="324" y="370" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >BigQuery</text>
+<path d="M340 355h117.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-117.0z" fill="#5B9BF3"/>
+<text x="473" y="370" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >8.9%</text>
+<text x="324" y="407" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >dbt</text>
+<path d="M340 392h73.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-73.5z" fill="#5B9BF3"/>
+<text x="430" y="407" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >5.7%</text>
+<text x="324" y="444" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >Snowflake</text>
+<path d="M340 429h59.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-59.9z" fill="#5B9BF3"/>
+<text x="416" y="444" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >4.7%</text>
+<text x="324" y="481" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="400" fill="#F2F4FA" text-anchor="end" >GA4 / Google Analytics</text>
+<path d="M340 466h45.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-45.0z" fill="#5B9BF3"/>
+<text x="401" y="481" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="19" font-weight="600" fill="#F2F4FA" text-anchor="start" >3.6%</text>
+</svg>

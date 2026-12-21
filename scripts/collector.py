@@ -67,6 +67,7 @@ from core.metadata import (
     requires_german,
     requires_onsite_in_disallowed_country,
 )
+from core.labels import NOT_FIT
 from core.storage import load_manual_review, load_records, merge_records, save_records, workbook_open_message
 
 
@@ -157,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--recheck-all",
         action="store_true",
-        help="With --check-availability, also recheck postings already closed or graded «Не подходит».",
+        help="With --check-availability, also recheck postings already closed or graded «Does not fit».",
     )
     parser.add_argument(
         "--output",
@@ -632,7 +633,7 @@ def select_records_to_check(
     capped at --check-limit: all sources, or one (--source).
 
     Postings already known closed are skipped (a closed posting does not
-    reopen, see keep_known_closed), and so are postings graded "Не подходит"
+    reopen, see keep_known_closed), and so are postings graded "Does not fit"
     (rejected_ids), whose status nothing reads; --recheck-all checks them
     too. Until 2026-11-01 this took the first --check-limit rows in file
     order: with the default 50, the oldest rows, mostly closed already.
@@ -729,13 +730,13 @@ async def run_availability_check(args: argparse.Namespace) -> int:
     rejected_ids = {
         job_id
         for job_id, row in load_manual_review(processed_path).items()
-        if str(row.get("decision") or "").strip() == "Не подходит"
+        if str(row.get("decision") or "").strip() == NOT_FIT
     }
     records_to_check = select_records_to_check(
         records, args.source, args.check_limit, rejected_ids=rejected_ids, recheck_all=args.recheck_all
     )
     if not args.recheck_all:
-        print(f"Postings to check: {len(records_to_check)} (closed and «Не подходит» skipped; --recheck-all includes them)")
+        print(f"Postings to check: {len(records_to_check)} (closed and «Does not fit» skipped; --recheck-all includes them)")
     profile_dir = resolve_path(
         args.profile_dir
         or Path(str(settings.get("browser", {}).get("profile_dir", ".browser_profile")))

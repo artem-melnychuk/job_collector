@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
 from core.analyzer import SKILL_RULES
+from core.labels import NEAR_FIT, NOT_FIT, YES
 
 
 # Skills the person searching already has: the report leaves them out of the
@@ -129,11 +130,11 @@ class RejectionReport:
 
 
 def _is_near_fit(decision: str, should_be_filtered: str) -> bool:
-    return str(decision or "").strip() in {"Подходит", "Возможно"} and str(should_be_filtered or "").strip() != "Да"
+    return str(decision or "").strip() in NEAR_FIT and str(should_be_filtered or "").strip() != YES
 
 
 def _is_rejected(decision: str, should_be_filtered: str) -> bool:
-    return str(decision or "").strip() == "Не подходит" or str(should_be_filtered or "").strip() == "Да"
+    return str(decision or "").strip() == NOT_FIT or str(should_be_filtered or "").strip() == YES
 
 
 def build_skill_gap_report(jobs: Iterable[Mapping[str, str]]) -> SkillGapReport:

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 236" width="1280" height="236" role="img" aria-labelledby="t d">
+<title id="t">The workflow</title>
+<desc id="d">Five steps in order: collect postings from 7 sources, analyze level, skills and salary, grade them yourself, apply from a list of open jobs, and report what employers ask for.</desc>
+<style>.flow{animation:flow 1.8s linear infinite}@keyframes flow{to{stroke-dashoffset:-24}}@media (prefers-reduced-motion:reduce){.flow{animation:none}}</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10172A"/><stop offset="1" stop-color="#1A2542"/></linearGradient>
+<radialGradient id="glow" cx="0.5" cy="0" r=".6"><stop offset="0" stop-color="#5B9BF3" stop-opacity=".20"/><stop offset="1" stop-color="#5B9BF3" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="236" rx="28" fill="url(#bg)"/>
+<rect width="1280" height="236" rx="28" fill="url(#glow)"/>
+<path d="M140 92 H1140" fill="none" stroke="#8FB4F5" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11" class="flow"/>
+<circle cx="140" cy="92" r="21" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<circle cx="140" cy="92" r="6" fill="#F2F4FA"/>
+<text x="140" y="156" font-family="ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,monospace" font-size="23" font-weight="700" fill="#8FB4F5" text-anchor="middle" >collect</text>
+<text x="140" y="187" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#F2F4FA" text-anchor="middle" >7 sources, one run</text>
+<circle cx="390" cy="92" r="21" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<circle cx="390" cy="92" r="6" fill="#F2F4FA"/>
+<text x="390" y="156" font-family="ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,monospace" font-size="23" font-weight="700" fill="#8FB4F5" text-anchor="middle" >analyze</text>
+<text x="390" y="187" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#F2F4FA" text-anchor="middle" >Level, skills, salary</text>
+<circle cx="640" cy="92" r="21" fill="#F6B04C" stroke="#F6B04C" stroke-width="2"/>
+<circle cx="640" cy="92" r="6" fill="#10172A"/>
+<text x="640" y="156" font-family="ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,monospace" font-size="23" font-weight="700" fill="#F6B04C" text-anchor="middle" >grade</text>
+<text x="640" y="187" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#F2F4FA" text-anchor="middle" >You decide what fits</text>
+<circle cx="890" cy="92" r="21" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<circle cx="890" cy="92" r="6" fill="#F2F4FA"/>
+<text x="890" y="156" font-family="ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,monospace" font-size="23" font-weight="700" fill="#8FB4F5" text-anchor="middle" >apply</text>
+<text x="890" y="187" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#F2F4FA" text-anchor="middle" >Open jobs with links</text>
+<circle cx="1140" cy="92" r="21" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<circle cx="1140" cy="92" r="6" fill="#F2F4FA"/>
+<text x="1140" y="156" font-family="ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,monospace" font-size="23" font-weight="700" fill="#8FB4F5" text-anchor="middle" >report</text>
+<text x="1140" y="187" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#F2F4FA" text-anchor="middle" >What employers ask for</text>
+</svg>

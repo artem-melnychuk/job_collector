@@ -13,18 +13,18 @@ class SelectCandidatesTests(unittest.TestCase):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.output_dir = Path(self.tmp_dir.name)
         self.records = [
-            JobRecord(job_id="a", title="Not decided Подходит", availability_status="active"),
-            JobRecord(job_id="b", title="Подходит + active, no draft yet", availability_status="active"),
-            JobRecord(job_id="c", title="Подходит + active, already drafted", availability_status="active"),
-            JobRecord(job_id="d", title="Подходит but closed", availability_status="closed"),
-            JobRecord(job_id="e", title="Возможно + active", availability_status="active"),
+            JobRecord(job_id="a", title="Not decided Fits", availability_status="active"),
+            JobRecord(job_id="b", title="Fits + active, no draft yet", availability_status="active"),
+            JobRecord(job_id="c", title="Fits + active, already drafted", availability_status="active"),
+            JobRecord(job_id="d", title="Fits but closed", availability_status="closed"),
+            JobRecord(job_id="e", title="Maybe + active", availability_status="active"),
         ]
         self.manual_review = {
-            "a": {"decision": "Возможно"},
-            "b": {"decision": "Подходит"},
-            "c": {"decision": "Подходит"},
-            "d": {"decision": "Подходит"},
-            "e": {"decision": "Возможно"},
+            "a": {"decision": "Maybe"},
+            "b": {"decision": "Fits"},
+            "c": {"decision": "Fits"},
+            "d": {"decision": "Fits"},
+            "e": {"decision": "Maybe"},
         }
         draft_path(self.output_dir, "c").write_text("existing draft", encoding="utf-8")
 

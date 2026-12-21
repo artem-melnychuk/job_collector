@@ -63,7 +63,7 @@ class BuildApplicationsRowsTests(unittest.TestCase):
         self.assertEqual(row["title"], "Data Analyst")
         self.assertEqual(row["company"], "Acme")
         self.assertEqual(row["review_verdict"], "approved")
-        self.assertEqual(row["pdf_ready"], "Да")
+        self.assertEqual(row["pdf_ready"], "Yes")
         self.assertEqual(row["status"], "draft")
         self.assertEqual(row["date_added"], "2026-09-15")
 
@@ -82,7 +82,7 @@ class BuildApplicationsRowsTests(unittest.TestCase):
         drafts = [DraftFile(job_id="job_a", review_verdict="needs_revision", pdf_ready=False)]
         rows = build_applications_rows(drafts, self.records_by_id, existing, today=date(2026, 9, 15))
         self.assertEqual(rows[0]["review_verdict"], "needs_revision")
-        self.assertEqual(rows[0]["pdf_ready"], "Нет")
+        self.assertEqual(rows[0]["pdf_ready"], "No")
         self.assertEqual(rows[0]["status"], "rejected")
 
     def test_hand_added_row_without_draft_is_kept_and_matched_by_url(self) -> None:
@@ -155,11 +155,11 @@ class ApplicationSpeedTests(unittest.TestCase):
     def test_employer_response_is_preserved_across_reruns(self) -> None:
         records = {"job_a": JobRecord(job_id="job_a")}
         drafts = [DraftFile(job_id="job_a", review_verdict="approved", pdf_ready=True)]
-        existing = {"job_a": {"status": "sent", "date_sent": "2026-10-05", "response": "отказ"}}
+        existing = {"job_a": {"status": "sent", "date_sent": "2026-10-05", "response": "rejection"}}
         drafted = build_applications_rows(drafts, records, existing)[0]
         undrafted = build_applications_rows([], records, existing)[0]
-        self.assertEqual(drafted["response"], "отказ")
-        self.assertEqual(undrafted["response"], "отказ")
+        self.assertEqual(drafted["response"], "rejection")
+        self.assertEqual(undrafted["response"], "rejection")
 
     def test_unknown_dates_leave_the_speed_blank(self) -> None:
         records = {"job_a": JobRecord(job_id="job_a", date_published="", date_collected="2026-10-03T09:00:00+02:00")}
@@ -169,10 +169,10 @@ class ApplicationSpeedTests(unittest.TestCase):
 
 
 class ApplyAppliedMarksTests(unittest.TestCase):
-    # The user marks "Да" (or a date) in manual_review / active_near_fit
+    # The user marks "Yes" (or a date) in manual_review / active_near_fit
     # after applying; the log is filled from those marks, never by hand.
     def test_mark_on_unlogged_posting_adds_sent_row_dated_today(self) -> None:
-        merged = apply_applied_marks({}, {"job_x": "Да"}, today=date(2026, 10, 1))
+        merged = apply_applied_marks({}, {"job_x": "Yes"}, today=date(2026, 10, 1))
         self.assertEqual(merged["job_x"]["status"], "sent")
         self.assertEqual(merged["job_x"]["date_sent"], "2026-10-01")
 
@@ -193,7 +193,7 @@ class ApplyAppliedMarksTests(unittest.TestCase):
             "job_rejected": {"status": "rejected", "notes": "closed"},
             "job_sent": {"status": "sent", "date_sent": "2026-09-20"},
         }
-        marks = {"job_draft": "Да", "job_rejected": "Да", "job_sent": "Да", "job_blank": ""}
+        marks = {"job_draft": "Yes", "job_rejected": "Yes", "job_sent": "Yes", "job_blank": ""}
         merged = apply_applied_marks(existing, marks, today=date(2026, 10, 1))
         self.assertEqual(merged["job_draft"]["status"], "sent")
         self.assertEqual(merged["job_draft"]["notes"], "n")

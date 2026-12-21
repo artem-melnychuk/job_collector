@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="t d">
+<title id="t">How a posting gets through</title>
+<desc id="d">A new posting is checked in turn: does the title match the search, is the experience within range, can you work in that language and place. A failed check drops it. What is left is saved as one row, copies share a label, and your grades are kept on every rerun.</desc>
+<style>.flow{animation:flow 1.8s linear infinite}@keyframes flow{to{stroke-dashoffset:-24}}@media (prefers-reduced-motion:reduce){.flow{animation:none}}</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10172A"/><stop offset="1" stop-color="#1A2542"/></linearGradient>
+<radialGradient id="glow" cx="0.5" cy="0.5" r=".6"><stop offset="0" stop-color="#5B9BF3" stop-opacity=".20"/><stop offset="1" stop-color="#5B9BF3" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="320" rx="28" fill="url(#bg)"/>
+<rect width="1280" height="320" rx="28" fill="url(#glow)"/>
+<g transform="rotate(0 158.0 163.0)"><rect x="110" y="104" width="96" height="118" rx="7" fill="#F2F4FA"/><rect x="120" y="116" width="53" height="7" rx="3" fill="#34466F"/><rect x="120" y="132" width="76" height="4" rx="2" fill="#B4BFD8"/><rect x="120" y="145" width="61" height="4" rx="2" fill="#B4BFD8"/><rect x="120" y="158" width="76" height="4" rx="2" fill="#B4BFD8"/><rect x="120" y="171" width="46" height="4" rx="2" fill="#B4BFD8"/></g>
+<text x="158" y="262" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="600" fill="#F2F4FA" text-anchor="middle" >New posting</text>
+<path d="M224 160 H372" fill="none" stroke="#8FB4F5" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11" class="flow"/>
+<path d="M428 160 H582" fill="none" stroke="#8FB4F5" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11" class="flow"/>
+<path d="M638 160 H792" fill="none" stroke="#8FB4F5" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11" class="flow"/>
+<path d="M848 160 H960" fill="none" stroke="#8FB4F5" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11" class="flow"/>
+<text x="400" y="84" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="21" font-weight="600" fill="#F2F4FA" text-anchor="middle" >Title</text>
+<text x="400" y="110" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="400" fill="#AEB9D4" text-anchor="middle" >matches your search?</text>
+<circle cx="400" cy="160" r="25" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<text x="400" y="167" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="21" font-weight="700" fill="#F2F4FA" text-anchor="middle" >?</text>
+<path d="M400 192 V242" stroke="#EF7D7D" stroke-width="2.5" stroke-opacity=".75" stroke-linecap="round"/><path d="M393 235 L400 243 L407 235" fill="none" stroke="#EF7D7D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="400" y="272" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#AEB9D4" text-anchor="middle" >off topic</text>
+<text x="610" y="84" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="21" font-weight="600" fill="#F2F4FA" text-anchor="middle" >Level</text>
+<text x="610" y="110" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="400" fill="#AEB9D4" text-anchor="middle" >within your years?</text>
+<circle cx="610" cy="160" r="25" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<text x="610" y="167" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="21" font-weight="700" fill="#F2F4FA" text-anchor="middle" >?</text>
+<path d="M610 192 V242" stroke="#EF7D7D" stroke-width="2.5" stroke-opacity=".75" stroke-linecap="round"/><path d="M603 235 L610 243 L617 235" fill="none" stroke="#EF7D7D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="610" y="272" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#AEB9D4" text-anchor="middle" >asks for more</text>
+<text x="820" y="84" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="21" font-weight="600" fill="#F2F4FA" text-anchor="middle" >Language, place</text>
+<text x="820" y="110" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="400" fill="#AEB9D4" text-anchor="middle" >can you work there?</text>
+<circle cx="820" cy="160" r="25" fill="#10172A" stroke="#8FB4F5" stroke-width="2"/>
+<text x="820" y="167" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="21" font-weight="700" fill="#F2F4FA" text-anchor="middle" >?</text>
+<path d="M820 192 V242" stroke="#EF7D7D" stroke-width="2.5" stroke-opacity=".75" stroke-linecap="round"/><path d="M813 235 L820 243 L827 235" fill="none" stroke="#EF7D7D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="820" y="272" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="18" font-weight="400" fill="#AEB9D4" text-anchor="middle" >not open to you</text>
+<circle cx="992" cy="96" r="15" fill="#4CC38A"/>
+<path d="M985 96 l5 6 l9 -11" fill="none" stroke="#10172A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1020" y="102" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="600" fill="#F2F4FA" text-anchor="start" >One row per posting</text>
+<circle cx="992" cy="160" r="15" fill="#4CC38A"/>
+<path d="M985 160 l5 6 l9 -11" fill="none" stroke="#10172A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1020" y="166" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="600" fill="#F2F4FA" text-anchor="start" >Copies share a label</text>
+<circle cx="992" cy="224" r="15" fill="#4CC38A"/>
+<path d="M985 224 l5 6 l9 -11" fill="none" stroke="#10172A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1020" y="230" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="600" fill="#F2F4FA" text-anchor="start" >Your grades are kept</text>
+</svg>

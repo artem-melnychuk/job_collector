@@ -20,7 +20,7 @@ class ApplicationsSheetRoundTripTests(unittest.TestCase):
                     "company": "Acme",
                     "url": "https://example.com/a",
                     "review_verdict": "approved",
-                    "pdf_ready": "Да",
+                    "pdf_ready": "Yes",
                     "status": "draft",
                     "notes": "",
                     "date_added": "2026-09-15",
@@ -36,15 +36,15 @@ class ApplicationsSheetRoundTripTests(unittest.TestCase):
             status_col = headers.index("status") + 1
             sheet.cell(2, status_col).value = "approved"
             response_col = headers.index("response") + 1
-            sheet.cell(2, response_col).value = "интервью"
+            sheet.cell(2, response_col).value = "interview"
             dropdowns = {str(dv.sqref).split(":")[0]: dv.formula1 for dv in sheet.data_validations.dataValidation}
-            self.assertEqual(dropdowns[f"{get_column_letter(response_col)}2"], '"нет ответа,отказ,интервью,оффер"')
+            self.assertEqual(dropdowns[f"{get_column_letter(response_col)}2"], '"no reply,rejection,interview,offer"')
             workbook.save(path)
             workbook.close()
 
             existing = load_existing_applications(path)
             self.assertEqual(existing["job_a"]["status"], "approved")
-            self.assertEqual(existing["job_a"]["response"], "интервью")
+            self.assertEqual(existing["job_a"]["response"], "interview")
         finally:
             path.unlink(missing_ok=True)
 
@@ -60,7 +60,7 @@ class ApplicationsSheetRoundTripTests(unittest.TestCase):
                         "company": "",
                         "url": "",
                         "review_verdict": "",
-                        "pdf_ready": "Нет",
+                        "pdf_ready": "No",
                         "status": "draft",
                         "notes": "",
                         "date_added": "2026-09-15",

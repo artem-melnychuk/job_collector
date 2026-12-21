@@ -158,7 +158,7 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(row["job_category"], "crypto")
 
             flag_column = headers.index("should_be_filtered") + 1
-            sheet.cell(2, flag_column).value = "Да"
+            sheet.cell(2, flag_column).value = "Yes"
             workbook.save(path)
             workbook.close()
 
@@ -168,7 +168,7 @@ class StorageTests(unittest.TestCase):
             reloaded_sheet = reloaded["manual_review"]
             reloaded_headers = [cell.value for cell in reloaded_sheet[1]]
             reloaded_row = dict(zip(reloaded_headers, (cell.value for cell in reloaded_sheet[2])))
-            self.assertEqual(reloaded_row["should_be_filtered"], "Да")
+            self.assertEqual(reloaded_row["should_be_filtered"], "Yes")
             self.assertEqual(reloaded_row["job_category"], "crypto")
             reloaded.close()
         finally:
@@ -199,17 +199,17 @@ class StorageTests(unittest.TestCase):
             path.with_suffix(".csv").unlink(missing_ok=True)
 
     def test_compute_personal_fit_folds_decision_and_reason(self) -> None:
-        self.assertEqual(compute_personal_fit("Подходит", "irrelevant"), "Подходит")
-        self.assertEqual(compute_personal_fit("Возможно", "нужно больше опыта"), "Возможно — нужно больше опыта")
-        self.assertEqual(compute_personal_fit("Не подходит", "офис в Украине"), "Не подходит — офис в Украине")
-        self.assertEqual(compute_personal_fit("Возможно", ""), "Возможно")
+        self.assertEqual(compute_personal_fit("Fits", "irrelevant"), "Fits")
+        self.assertEqual(compute_personal_fit("Maybe", "нужно больше опыта"), "Maybe — нужно больше опыта")
+        self.assertEqual(compute_personal_fit("Does not fit", "офис в Украине"), "Does not fit — офис в Украине")
+        self.assertEqual(compute_personal_fit("Maybe", ""), "Maybe")
         self.assertEqual(compute_personal_fit("", ""), "")
 
     def test_blank_applied_cells_stay_blank_when_every_mark_is_a_date(self) -> None:
         # Regression (2026-12-21): with only real dates in `applied`, pandas
         # reads the column as datetime64 and its blank cells as NaT, which is
         # not a float. NaT counted as a mark, so one application logged every
-        # posting as sent. A single text mark ("Да") in the column hid it.
+        # posting as sent. A single text mark ("Yes") in the column hid it.
         path = Path("data/raw/_test_manual_review_nat_cells.xlsx")
         try:
             records = [
@@ -278,7 +278,7 @@ class StorageTests(unittest.TestCase):
             headers = [cell.value for cell in sheet[1]]
             decision_col = headers.index("decision") + 1
             reason_col = headers.index("main_reason") + 1
-            sheet.cell(2, decision_col).value = "Не подходит"
+            sheet.cell(2, decision_col).value = "Does not fit"
             sheet.cell(2, reason_col).value = "language_other_than_english"
             workbook.save(path)
             workbook.close()
@@ -291,7 +291,7 @@ class StorageTests(unittest.TestCase):
             reloaded_sheet = reloaded["manual_review"]
             reloaded_headers = [cell.value for cell in reloaded_sheet[1]]
             reloaded_row = dict(zip(reloaded_headers, (cell.value for cell in reloaded_sheet[2])))
-            self.assertEqual(reloaded_row["personal_fit"], "Не подходит — language_other_than_english")
+            self.assertEqual(reloaded_row["personal_fit"], "Does not fit — language_other_than_english")
             reloaded.close()
         finally:
             path.unlink(missing_ok=True)
@@ -338,9 +338,9 @@ class StorageTests(unittest.TestCase):
             # Locate the decision column by name: it moves whenever a column is
             # added before it (duplicate_group was, on 2026-10-02).
             letter = get_column_letter(MANUAL_REVIEW_COLUMNS.index("decision") + 1)
-            self.assertIn(f'${letter}2="Подходит"', formulas)
-            self.assertIn(f'${letter}2="Возможно"', formulas)
-            self.assertIn(f'${letter}2="Не подходит"', formulas)
+            self.assertIn(f'${letter}2="Fits"', formulas)
+            self.assertIn(f'${letter}2="Maybe"', formulas)
+            self.assertIn(f'${letter}2="Does not fit"', formulas)
             workbook.close()
         finally:
             path.unlink(missing_ok=True)
