@@ -2,10 +2,7 @@
 
 Added alongside Djinni because Djinni skews toward IT/dev roles, while
 analyst positions at Ukrainian banks, retail, and fintech companies (which
-value Excel/reporting more than deep coding) show up on Work.ua instead —
-see PROJECT context: the candidate is a native Ukrainian/Russian speaker,
-which is a real edge on the Ukrainian market regardless of physical location
-(remote-eligible postings don't require being in Ukraine).
+value Excel/reporting more than deep coding) show up on Work.ua instead.
 
 No RSS/public search API exists (confirmed by checking robots.txt and
 searching for one) — this is Playwright-rendered HTML, same fragility

@@ -86,7 +86,7 @@ class BuildApplicationsRowsTests(unittest.TestCase):
         self.assertEqual(rows[0]["status"], "rejected")
 
     def test_hand_added_row_without_draft_is_kept_and_matched_by_url(self) -> None:
-        # Regression (2026-09-30): the user typed a Collectly row (company +
+        # Regression (2026-09-30): a row typed in by hand (company +
         # URL + status, no job_id, no draft). Rebuilding the sheet from draft
         # files used to drop it. It is kept, and re-keyed to the dataset's
         # job_id through its URL.

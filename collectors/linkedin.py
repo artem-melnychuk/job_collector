@@ -79,9 +79,8 @@ def clean_text(value: Any) -> str:
 def build_search_url(query: str, location: str = DEFAULT_LOCATION) -> str:
     """Build a public LinkedIn jobs search URL for one configured query.
 
-    No `f_WT` work-type filter (was hardcoded to "2" = Remote): the candidate
-    is now open to office/hybrid roles and relocation, so search casts the
-    wider net and `work_format`/`work_mode` are recorded for manual_review to
+    No `f_WT` work-type filter (was hardcoded to "2" = Remote): the search
+    casts the wider net and `work_format`/`work_mode` are recorded for manual_review to
     weigh instead of excluding non-remote postings before a human sees them.
     """
     parameters = urlencode(

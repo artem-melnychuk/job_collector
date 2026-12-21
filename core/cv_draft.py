@@ -2,11 +2,9 @@
 
 Complements `core/fit_score.py` in the same "billed, explicitly-invoked
 script" family - not part of the free collect/analyze pass. Deliberately
-NOT a full formal cover letter: the candidate's own existing hand-written
-drafts (`CV/archive/application_drafts/2026-09-05_manual_rounds/`) are short, dry, factual
-first-person paragraphs naming concrete tools/employers and relocation
-stance, not a generic "Dear Hiring Manager" letter - this generates in
-that same established style, not a new one.
+NOT a full formal cover letter: a short, dry, factual first-person
+paragraph naming concrete tools and employers, not a generic "Dear Hiring
+Manager" letter.
 """
 
 from __future__ import annotations
@@ -47,8 +45,8 @@ SYSTEM_PROMPT = (
     "Never write 'based in [the posting's country]' or 'originally from "
     "[a past employer's country]' - a past employer's country is work "
     "history, not a claim about where the candidate lives now. A genuine, "
-    "verifiable time-zone-overlap fact IS fine to state (e.g. the "
-    "candidate's real country is only ~1 hour from Ukraine's time zone) "
+    "verifiable time-zone-overlap fact IS fine to state (e.g. that the "
+    "CV's country is about 1 hour from the posting's time zone) "
     "since it's true and relevant to a remote posting - just don't dress it "
     "up as physical presence ('in Ukraine's time zone' is fine; 'based in "
     "Ukraine' or 'currently in Ukraine' is not).\n\n"

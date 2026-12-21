@@ -100,7 +100,7 @@ djinni_categories:
     # Analytics" both silently fell back to the unfiltered all-jobs feed —
     # not valid Djinni category labels, despite reading naturally. "Data
     # Science" is valid but skewed toward ML/data-architecture roles (Data
-    # Architect, Computer Vision Engineer) outside his profile — not added.
+    # Architect, Computer Vision Engineer), not analyst ones — not added.
     - "Data Analyst"
     - "Business Analyst"
 
@@ -137,8 +137,8 @@ context_exempt_categories:
   - "data"
   - "web_analytics"
 
-# Drops postings whose seniority/requirements look out of reach right now
-# (junior/mid candidate, ~9-year employment gap, self-taught Python).
+# Drops postings whose seniority or requirements are out of range for this
+# search. Tuned for junior/mid analyst roles; edit for yours.
 exclusion:
   title_markers:
     - "senior"
@@ -156,24 +156,20 @@ exclusion:
     - "expert-level python"
     - "expert python"
     - "strong python skills"
-    # Adjacent finance-specialist functions found in real "не подходит" reviews:
-    # these use generic "Analyst" titles but require domain experience he does
-    # not have (credit risk, sales/BD, audit/compliance), unrelated to seniority.
+    # Adjacent finance-specialist functions: generic "Analyst" titles that ask
+    # for domain experience (credit risk, sales/BD, audit/compliance).
     - "counterparty underwriting"
     - "prime brokerage"
     - "credit risk management experience"
     - "business development experience"
     - "compliance testing"
-    # Added 2026-09-08 from skills_gap_report.py's domain_expertise_missing /
-    # seniority_too_high buckets: payments-fraud and AML/compliance-certified
-    # roles ask for domain depth and credentials (ACAMS/ACFCS) he doesn't have.
+    # Payments-fraud and AML/compliance roles that ask for domain depth and
+    # credentials (ACAMS/ACFCS).
     - "payments fraud prevention"
     - "edd/aml"
     - "acams"
     - "acfcs"
-  # Lowered from 5 to 3 (2026-09-08): skills_gap_report.py showed
-  # experience_years_short at 36% of all rejections, and most of those
-  # postings asked for 3-4 years, not 5+ — the old threshold missed them.
+  # A posting that asks for this many years or more is dropped.
   min_years_experience: 3
   # Explicit French-requirement phrasing, checked as-is regardless of overall language.
   # Includes "H/F"/"F/H"/"X/F/M" — the standard French gender-neutral job-title
@@ -193,7 +189,7 @@ exclusion:
     - "h/f/x"
   # Common French function words rarely found in English postings — if enough of
   # these appear, the posting itself is written in French (even with no explicit
-  # "French required" line), which he can't work in.
+  # "French required" line).
   french_word_markers:
     - "vous"
     - "vos"
@@ -255,32 +251,19 @@ exclusion:
     - "berufserfahrung"
     - "abteilung"
   german_word_marker_threshold: 3
-  # Was: drop Hybrid/On-site everywhere (remote-only). Relaxed 2026-09-06 —
-  # candidate is now open to office/hybrid roles and relocation (staying in
-  # the current country without speaking its language isn't viable
-  # long-term), so work format is no longer
-  # an auto-reject signal — it's still recorded (work_mode) for manual_review
-  # to weigh alongside everything else, just not filtered out before a human
-  # sees it. Left empty rather than deleted so the mechanism stays available
-  # if the calculus changes again.
+  # Work formats to drop everywhere, e.g. ["On-site", "Hybrid"] for a
+  # remote-only search. Empty = keep all; the format is still recorded for
+  # manual_review.
   disallowed_work_formats: []
-  # Open to relocation in general, but not to these specific countries for a
-  # Hybrid/On-site (physical presence) posting — a Remote posting nominally
-  # based here is unaffected. Seeded 2026-09-07 from real manual_review
-  # rejections: Poland (Novoplex — country wasn't "Poland" in this dataset,
-  # caught via the location_fit field instead, so not listed here), India
-  # (Coinbase, Hyderabad — Hybrid) and Ukraine (BRDO, Kyiv — Hybrid;
-  # relocating to Ukraine specifically is off the table even though most
-  # Djinni postings are Ukraine-based and otherwise get the benefit of the
-  # doubt on skill/experience gaps). Since 2026-11-01 the same list also
+  # Countries where you cannot work on-site: a Hybrid/On-site posting there is
+  # dropped, a Remote one is not. The same list also
   # drops Djinni postings whose "Countries where we consider candidates" names
   # only these countries (core/metadata.py:candidates_only_from_disallowed_countries).
   disallowed_onsite_countries:
     - "Ukraine"
     - "India"
-  # Scam/lead-funnel postings dressed up as trading/analyst roles, seeded
-  # 2026-09-08 from skills_gap_report.py's low_quality_listing rejection
-  # bucket ("no experience needed", "learn to trade from scratch" style
+  # Scam/lead-funnel postings dressed up as trading/analyst roles
+  # ("no experience needed", "learn to trade from scratch" style
   # postings with vague company descriptions) — real analytical roles never
   # use this phrasing.
   low_quality_phrases:

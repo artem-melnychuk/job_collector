@@ -2,8 +2,6 @@
 
 A Python pipeline that collects job postings from several sources, deduplicates and classifies them, shows which skills and certifications the market actually asks for, and supports the application process with a human approval gate. Built for data / business / product analyst roles, with a crypto and fintech lean.
 
-Operational notes for contributors and AI assistants: [CLAUDE.md](CLAUDE.md).
-
 > This is the public showcase copy. The real, accumulating dataset and personal review notes live in a private repository; here `data/processed/` holds an empty template with the same schema.
 
 ## What it does
@@ -27,6 +25,52 @@ SEARCH -> COLLECT -> DEDUPLICATE -> SAVE RAW -> MERGE INTO DATASET
 7. **Work the applications.** A person grades postings; an apply list shows open, graded postings not yet applied to, one row per job; marking a row as applied adds it to a dated application log.
 8. **Report** which skills recur in near-fit postings but are missing from the candidate's toolset, joined with the share of all postings that mention them and whether any posting asks for a certificate. Actions (`learn`, `optional`, `low priority`, `verify first`) are computed from thresholds, never from hardcoded tool names.
 9. **LLM steps (optional, uses an LLM API):** score fit, draft a short pitch and CV bullets, review the draft with a separate model call, assemble a PDF and check its text layer for the posting's keywords. Nothing is ever sent automatically.
+
+## How to use
+
+You get one Excel workbook, `data/processed/jobs_clean_v1.xlsx`: every collected posting, your grade for each, and a list of the ones to apply to. You need Windows, Git and Python 3.11 or newer. These steps need no accounts or API keys.
+
+**1. Install.** Once, in PowerShell:
+
+```powershell
+git clone https://github.com/artem-melnychuk/job_collector.git
+cd job_collector
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m playwright install chromium
+```
+
+**2. Set it up for yourself.** Out of the box it looks for analyst jobs open to someone living in France. Change what does not fit you:
+
+| What to change | Where |
+|---|---|
+| Job titles to look for | `categories` in `config/job_queries.yaml` |
+| Postings to drop: words in the title (senior, lead), years of experience, postings in French or German, countries where you cannot work on-site | `exclusion` in `config/job_queries.yaml` |
+| The country you live in | `himalayas.country` and `jobicy.geo` (lowercase, like `france`) under `sources` in `config/settings.yaml` |
+| Search words on Jobicy and Himalayas; set them together with the job titles | `jobicy.tags` and `himalayas.terms` in the same place |
+| Companies whose career pages are checked | `career_boards` in `config/companies.yaml` |
+| Skills you already have, for the skill gap report | `KNOWN_SKILLS` in `core/skills_gap.py` |
+
+Two sources need more than that for other professions: Djinni has its own list (`djinni_categories` in `config/job_queries.yaml`), and DOU.ua keeps only analyst titles.
+
+**3. Collect.** Repeat whenever you want new postings. The first command takes 3 to 4 minutes and covers every default source except LinkedIn:
+
+```powershell
+.venv\Scripts\python.exe scripts\collector.py --source http --headless
+.venv\Scripts\python.exe scripts\analyzer.py
+```
+
+**4. Grade.** Open the workbook, and on the `manual_review` tab choose a `decision` for each posting. The values are in Russian: `Подходит` (fits), `Возможно` (maybe), `Не подходит` (does not fit). Save and close the workbook, because the scripts cannot write to it while Excel has it open.
+
+**5. Build the apply list:**
+
+```powershell
+.venv\Scripts\python.exe scripts\applications_tracker.py
+```
+
+The `active_near_fit` tab now lists the postings you graded `Подходит` or `Возможно`, with links. After you apply to one, type the date in its `applied` column, close the workbook and run the same command: the posting moves to the `applications` tab.
+
+The other commands, such as rechecking whether saved postings are still open, are under [All commands](#all-commands).
 
 ## Sources
 
@@ -70,16 +114,13 @@ Snapshot of the private dataset on 2026-10-05: 237 postings collected between 20
 
 Cross-check: `scripts/skills_gap_report.py` counts the same 223 postings with the analyzer's own skill patterns. It gives the same numbers for Power BI, Tableau, Looker, dbt and Snowflake, and 16 instead of 17 for BigQuery, because only the certification script's pattern accepts the spelling "Big Query".
 
-## Quick start
+## All commands
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-
 # validate configuration only
 .venv\Scripts\python.exe -B scripts\collector.py --dry-run
 
-# collect from all default sources
+# collect from all default sources, LinkedIn included (opens a browser window)
 .venv\Scripts\python.exe -B scripts\collector.py --source all --limit 50
 
 # classify, extract skills, group copies of the same job
@@ -90,12 +131,6 @@ python -m venv .venv
 
 # refresh the apply list and the application log
 .venv\Scripts\python.exe -B scripts\applications_tracker.py
-
-# daily run without LinkedIn: collect (--source http), analyze, recheck, refresh; no LLM calls
-powershell -ExecutionPolicy Bypass -File scripts\run_daily.ps1
-
-# register it once in Windows Task Scheduler: 5 minutes after logon, then hourly, at most one successful run a day
-powershell -ExecutionPolicy Bypass -File scripts\register_daily_task.ps1
 
 # what to study: skill gap + market demand + recommendations
 .venv\Scripts\python.exe -B scripts\skills_gap_report.py
@@ -133,7 +168,7 @@ The processed workbook shows three tabs; pipeline data and reports are hidden.
 - **Copies are grouped conservatively.** Same normalized company, nearly the same title and compatible locations. A plain company-and-title key would merge the same role posted for different cities, so named locations must overlap and a blank location never matches a specific one: a wrong merge hides a real job, while a missed one only leaves a duplicate row.
 - **A closed posting stays closed.** An inconclusive recheck (authwall, rate limit) never overwrites a confirmed `closed` status.
 - **Structured data over guesses.** Where an API gives a salary field, the salary is taken only from it; guessing from description text turned meal allowances into fake salaries.
-- **Honesty gate in the LLM steps.** The drafting prompt may only rephrase what is in the CV, and a separate review call checks each draft for unsupported claims, wrong location claims, relevance and tone. Real failures found and fixed this way are documented in [CLAUDE.md](CLAUDE.md).
+- **Honesty gate in the LLM steps.** The drafting prompt may only rephrase what is in the CV, and a separate review call checks each draft for unsupported claims, wrong location claims, relevance and tone.
 - **Human approval.** Nothing is sent by the pipeline; a person applies and marks the posting.
 - **Fragile sources are labeled as such.** Browser-scraped sources can break at any time and some sites block automation outright; both facts are recorded rather than hidden.
 - **Privacy by construction.** Personal contact details are read from the local CV at run time instead of living in the code, and the public copy is produced by a script that scans every file for personal identifiers and refuses to publish on a match.

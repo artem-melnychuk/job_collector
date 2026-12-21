@@ -30,7 +30,7 @@ CERT_MIN_POSTINGS = 3
 CERT_PROXIMITY_CHARS = 60
 
 # The analyzer's patterns for these match bare short tokens or generic words,
-# so their market counts overstate real demand (see CLAUDE.md).
+# so their market counts overstate real demand.
 LOW_CONFIDENCE_SKILLS = {"R", "Machine Learning"}
 
 _CERT_WORD = r"(?:certif\w*|сертиф\w*)"

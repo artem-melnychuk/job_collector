@@ -54,7 +54,7 @@ APPLIED_HEADER_FILL = PatternFill(start_color="FFD966", end_color="FFD966", fill
 HANDLED_STATUSES = {"sent", "rejected"}
 # `company_sent_30d`: sent applications to the same company within this many
 # days; from REPEAT_COMPANY_LIMIT on the cell is red, so a third CV to one
-# company (EVOPLAY got two in November) is noticed before sending.
+# company is noticed before sending.
 COMPANY_WINDOW_DAYS = 30
 REPEAT_COMPANY_LIMIT = 2
 REPEAT_COMPANY_FILL = PatternFill(start_color="FF7C80", end_color="FF7C80", fill_type="solid")

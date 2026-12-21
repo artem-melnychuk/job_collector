@@ -173,12 +173,9 @@ def has_disallowed_work_format(work_format: str, exclusion: dict[str, Any]) -> b
 def requires_onsite_in_disallowed_country(work_format: str, country: str, exclusion: dict[str, Any]) -> bool:
     """Flag Hybrid/On-site postings anchored to a country ruled out for relocation.
 
-    Unlike ``disallowed_work_formats`` (which used to reject all Hybrid/On-site
-    regardless of where), the candidate is now open to office/hybrid roles in
-    general — the blocker is specific countries he won't physically relocate
-    to (confirmed cases: Poland-only Novoplex posting, Coinbase Hyderabad/India,
-    a Kyiv/Ukraine hybrid Djinni posting — relocating to Ukraine specifically
-    is off the table). A Remote posting nominally based in one of these
+    Unlike ``disallowed_work_formats``, which rejects a work format everywhere,
+    this checks only the countries in ``disallowed_onsite_countries``. A Remote
+    posting nominally based in one of these
     countries is unaffected; only Hybrid/On-site (physical presence required)
     postings are checked.
     """
@@ -192,11 +189,11 @@ def requires_onsite_in_disallowed_country(work_format: str, country: str, exclus
 
 
 def candidates_only_from_disallowed_countries(candidate_countries: str, exclusion: dict[str, Any]) -> bool:
-    """Flag a posting that considers candidates only from countries he won't be in.
+    """Flag a posting that considers candidates only from disallowed countries.
 
     Djinni pages state "Countries where we consider candidates" ("Ukraine",
     "Countries of Europe or Ukraine"). A Remote posting open only to Ukraine
-    needs him to be there - the blocker ``disallowed_onsite_countries``
+    needs the person to be there - the blocker ``disallowed_onsite_countries``
     already covers for office roles, so the same list is used. Flags only
     when every listed place is disallowed: a list that also names anything
     else is left for a human to judge.

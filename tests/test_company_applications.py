@@ -51,12 +51,12 @@ def _sheet_values(workbook):
 
 class CompanySentCountTests(unittest.TestCase):
     def test_counts_sent_applications_to_same_company_in_last_30_days(self) -> None:
-        master = [_open("new_evo", "EVOPLAY"), _open("new_other", "Other Co"), _open("old_evo1", "EVOPLAY"), _open("old_evo2", "Evoplay LLC")]
+        master = [_open("new_evo", "ACME"), _open("new_other", "Other Co"), _open("old_evo1", "ACME"), _open("old_evo2", "Acme LLC")]
         review = [{"job_id": "new_evo", "decision": "Подходит"}, {"job_id": "new_other", "decision": "Возможно"}]
         applications = [
-            {"company": "EVOPLAY", "status": "sent", "date_sent": "2026-11-03", "job_id": "old_evo1"},
+            {"company": "ACME", "status": "sent", "date_sent": "2026-11-03", "job_id": "old_evo1"},
             # Different spelling, same company after normalize_company.
-            {"company": "Evoplay LLC", "status": "sent", "date_sent": "2026-11-26", "job_id": "old_evo2"},
+            {"company": "Acme LLC", "status": "sent", "date_sent": "2026-11-26", "job_id": "old_evo2"},
         ]
         workbook = _workbook(master, review, applications)
         rows = report.refresh_active_near_fit(workbook, today=TODAY)

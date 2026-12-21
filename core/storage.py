@@ -85,7 +85,7 @@ def compute_personal_fit(decision: str, main_reason: str) -> str:
     Deliberately not an independent judgment - it never overrides or
     re-derives `decision`, only formats what a human already decided. A
     separate, automatically *computed* fit score was considered and
-    rejected (see CLAUDE.md's "Known gaps"): it would duplicate manual
+    rejected: it would duplicate manual
     judgment with lower confidence. This stays a pure display fold of
     existing manual input, recomputed fresh on every save so it can never
     drift from the `decision`/`main_reason` it summarizes.
@@ -126,8 +126,12 @@ def _clean_cell(value: object) -> object:
     "nan — nan" for postings nobody had reviewed yet, and
     `scripts/fit_score.py`'s undecided-postings filter treated "nan" as an
     already-made decision and skipped scoring brand-new postings entirely.
+
+    A column holding only dates (`applied`) comes back as datetime64, and its
+    blank cells are `NaT`, not a float; counted as marks, they logged every
+    posting as applied to.
     """
-    if isinstance(value, float) and value != value:  # NaN check without importing math/numpy
+    if value is pd.NaT or (isinstance(value, float) and value != value):  # NaN is the only float != itself
         return ""
     return value
 

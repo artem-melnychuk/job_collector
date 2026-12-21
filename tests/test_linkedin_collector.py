@@ -29,9 +29,8 @@ class LinkedInCollectorTests(unittest.TestCase):
         self.assertIn("sortBy=DD", url)
 
     def test_search_url_has_no_work_type_filter(self) -> None:
-        # Regression: was hardcoded to f_WT=2 (Remote only). The candidate is
-        # now open to office/hybrid and relocation, so search should not
-        # exclude non-remote postings before a human ever sees them.
+        # Regression: was hardcoded to f_WT=2 (Remote only). The search
+        # should not exclude non-remote postings before a human ever sees them.
         url = build_search_url("Data Analyst")
 
         self.assertNotIn("f_WT", url)

@@ -18,15 +18,9 @@ from typing import Iterable, Mapping
 from core.analyzer import SKILL_RULES
 
 
-# From CV/resume_improved.html's own "Tools" section — the candidate's
-# actual current toolset, kept in sync manually since it's sourced from a
-# human-maintained document, not derived from collected postings. Updated
-# 2026-09-28 for the rewritten resume: Python moved out of PARTIAL_SKILLS
-# now that the CV shows two real personal projects with automated tests,
-# not just scripting. Updated 2026-10-28 for the new resume: its Tools list
-# Power BI and Tableau, its experience lines name Snowflake, BigQuery and
-# A/B tests, its Skills list Statistics, and its projects use Claude Code,
-# ChatGPT and the Anthropic API.
+# Skills the person searching already has: the report leaves them out of the
+# gap. Kept by hand, in sync with the resume; edit for yourself. Names must
+# match SKILL_RULES in core/analyzer.py.
 KNOWN_SKILLS = {
     "SQL",
     "Excel",

@@ -11,6 +11,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 
 from collectors.himalayas import CompanyListing
+from core.applications import apply_applied_marks
 from core.logging import RunStats, write_run_log
 from core.models import JobRecord
 from core.storage import (
@@ -203,6 +204,34 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(compute_personal_fit("Не подходит", "офис в Украине"), "Не подходит — офис в Украине")
         self.assertEqual(compute_personal_fit("Возможно", ""), "Возможно")
         self.assertEqual(compute_personal_fit("", ""), "")
+
+    def test_blank_applied_cells_stay_blank_when_every_mark_is_a_date(self) -> None:
+        # Regression (2026-12-21): with only real dates in `applied`, pandas
+        # reads the column as datetime64 and its blank cells as NaT, which is
+        # not a float. NaT counted as a mark, so one application logged every
+        # posting as sent. A single text mark ("Да") in the column hid it.
+        path = Path("data/raw/_test_manual_review_nat_cells.xlsx")
+        try:
+            records = [
+                make_record(job_id="linkedin_applied", title="Applied Analyst", url="https://example.com/jobs/1"),
+                make_record(job_id="linkedin_untouched", title="Untouched Analyst", url="https://example.com/jobs/2"),
+            ]
+            save_records(records, path)
+            workbook = load_workbook(path)
+            sheet = workbook["manual_review"]
+            headers = [cell.value for cell in sheet[1]]
+            for row in range(2, sheet.max_row + 1):
+                if sheet.cell(row, headers.index("job_id") + 1).value == "linkedin_applied":
+                    sheet.cell(row, headers.index("applied") + 1).value = datetime(2026, 12, 21)
+            workbook.save(path)
+
+            manual = load_manual_review(path)
+            self.assertEqual(manual["linkedin_untouched"]["applied"], "")
+            marks = {job_id: values["applied"] for job_id, values in manual.items()}
+            self.assertEqual(list(apply_applied_marks({}, marks)), ["linkedin_applied"])
+        finally:
+            path.unlink(missing_ok=True)
+            path.with_suffix(".csv").unlink(missing_ok=True)
 
     def test_load_manual_review_returns_empty_string_not_nan_for_blank_cells(self) -> None:
         # Regression: pd.read_excel reads an untouched blank cell as float

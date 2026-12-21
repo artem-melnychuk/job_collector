@@ -1,9 +1,7 @@
 """Robota.ua collector — Ukraine's other major general job board.
 
-Same rationale as work_ua.py (see that module's docstring): a native
-Ukrainian/Russian speaker has a real edge on Ukrainian-market postings
-regardless of physical location, and general boards surface bank/retail/
-fintech analyst roles that IT-only boards like Djinni don't carry.
+Same rationale as work_ua.py (see that module's docstring): general boards
+surface bank/retail/fintech analyst roles that IT-only boards like Djinni don't carry.
 
 No RSS/keyword-search API exists publicly — robota.ua only documents a
 per-company API (``api.robota.ua/companies/{id}/published-vacancies``),

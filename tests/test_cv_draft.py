@@ -26,9 +26,8 @@ class SystemPromptGuardrailTests(unittest.TestCase):
         self.assertIn("current location", SYSTEM_PROMPT)
 
     def test_prompt_still_allows_genuine_timezone_overlap_claims(self) -> None:
-        # The user's own correction: he's fine with "Ukraine time zone"-style
-        # phrasing (his real city is genuinely only ~1h from Kyiv) - only a claim of
-        # physically living/being based in Ukraine is the actual problem.
+        # A true time-zone fact is fine; only a claim of living or being based
+        # in a country the CV does not name is the problem.
         self.assertIn("time-zone-overlap", SYSTEM_PROMPT)
         self.assertIn("fine", SYSTEM_PROMPT)
 

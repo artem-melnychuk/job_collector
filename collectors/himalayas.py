@@ -6,8 +6,7 @@ rendering, same reliability tier as remoteok.py. Added 2026-09-30.
 Verified live 2026-09-30 against the API docs
 (https://himalayas.app/docs/remote-jobs-api):
 - ``country=France`` returns postings open to applicants in France plus
-  worldwide ones (an empty ``locationRestrictions`` list means worldwide),
-  which is exactly the candidate's eligibility.
+  worldwide ones (an empty ``locationRestrictions`` list means worldwide).
 - ``q`` is a loose full-text match: "data analyst" also returned "Board
   Certified Behavior Analyst" and "Behavioral Scientist". So, like
   remoteok.py, the collector searches a few broad terms (default "analyst",
