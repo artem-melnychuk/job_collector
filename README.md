@@ -31,7 +31,7 @@
 > [!NOTE]
 > The workbook in this repository is an empty template. It fills up with your own postings after the first run.
 
-## What this is
+## What does it do?
 
 Five steps take you from an empty workbook to a list of jobs to apply to. The scripts do the routine part. The step in orange is yours:
 
